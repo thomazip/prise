@@ -198,7 +198,7 @@ Tudo está em `index.html`, de cima para baixo:
 | Parte | O que faz |
 |---|---|
 | `<script id="claude-artifacts-manifest">` | Declara as permissões `full-access` e `notifications` |
-| `<style>` | Identidade visual: papel frio, tinta e um acento bordô; *Instrument Serif* nos números e títulos, em itálico só no nome, *Instrument Sans* no resto. Tema claro e escuro via `light-dark()`. |
+| `<style>` | Identidade visual: papel frio, tinta e um acento bordô; *Libre Bodoni* itálico só no nome, *Public Sans* em todo o resto. Tema claro e escuro via `light-dark()`. |
 | `options()` | Transforma o JSON do yt-dlp nas opções de MP4/MP3 (rótulo, tamanho, codec, aviso de H.264) |
 | `renderClip()`, `renderReel()` | Cartão do vídeo e a carta de opções |
 | `run()` | Roda um programa sem shell, lendo stdout/stderr linha a linha |
@@ -217,6 +217,6 @@ Tudo está em `index.html`, de cima para baixo:
 - **yt-dlp**: [The Unlicense](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE) (domínio público).
 - **ffmpeg**: [LGPL 2.1+ / GPL 2+](https://ffmpeg.org/legal.html), conforme a compilação (a do Homebrew inclui componentes GPL).
 - **Homebrew**: [BSD 2-Clause](https://github.com/Homebrew/brew/blob/master/LICENSE.txt).
-- Fontes **Instrument Serif** e **Instrument Sans**: [SIL Open Font License](https://openfontlicense.org), via Google Fonts.
+- Fontes **Libre Bodoni** e **Public Sans**: [SIL Open Font License](https://openfontlicense.org), via Google Fonts.
 
 Baixe só o que você tem direito de baixar e respeite os termos de cada site.
