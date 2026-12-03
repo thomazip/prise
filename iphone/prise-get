@@ -1,0 +1,86 @@
+#!/bin/bash
+# prise-get: o motor do Prise para o iPhone.
+# O Atalho "Prise" do iPhone chama este script no Mac via SSH. Ele baixa com o
+# yt-dlp/ffmpeg e salva em iCloud Drive/Prise, que aparece no app Arquivos do iPhone.
+#
+# Uso:
+#   prise-get video <link-em-base64>
+#   prise-get mp3   <link-em-base64>
+#   prise-get gif   <link-em-base64> [início] [fim]     (ex.: 0:05 0:12; padrão 0:00 0:10)
+#
+# O link chega em base64 para que nenhum caractere dele seja interpretado pelo shell.
+# Última linha da saída: "OK|<nome do arquivo>" ou "ERRO|<mensagem>".
+
+set -uo pipefail
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+
+OUT="${PRISE_OUT:-$HOME/Library/Mobile Documents/com~apple~CloudDocs/Prise}"
+CACHE="$HOME/Library/Caches/Prise/iphone"
+LOG="$CACHE/last.log"
+
+fail() { echo "ERRO|$1"; exit 1; }
+
+# "1:05" ou "65" ou "65.5" -> segundos
+secs() {
+  [[ "$1" =~ ^([0-9]+:)?[0-9]+([.,][0-9]+)?$ ]] || return 1
+  echo "$1" | tr ',' '.' | awk -F: '{ if (NF==2) print $1*60+$2; else print $1 }'
+}
+
+mode="${1:-}"
+b64="$(printf '%s' "${2:-}" | tr -d ' \r\n\t')"
+[[ "$mode" =~ ^(video|mp3|gif)$ ]] || fail "Formato desconhecido: use video, mp3 ou gif."
+[[ -n "$b64" && "$b64" =~ ^[A-Za-z0-9+/=_-]+$ ]] || fail "O link não chegou. Compartilhe um post ou copie o link antes de rodar o Atalho."
+url="$(printf '%s' "$b64" | tr '_-' '/+' | base64 -D 2>/dev/null | tr -d '\r\n')"
+# O Atalho às vezes recebe um texto com o link no meio ("Veja isto: https://...")
+url="$(printf '%s' "$url" | grep -Eo 'https?://[^[:space:]]+' | head -1)"
+[[ -n "$url" ]] || fail "Não achei um link no que foi compartilhado."
+
+command -v yt-dlp >/dev/null || fail "yt-dlp não está instalado no Mac (brew install yt-dlp ffmpeg)."
+command -v ffmpeg >/dev/null || fail "ffmpeg não está instalado no Mac (brew install yt-dlp ffmpeg)."
+mkdir -p "$OUT" "$CACHE" 2>/dev/null || fail "Não consegui criar a pasta $OUT."
+touch "$OUT/.prise" 2>/dev/null || fail "Sem permissão para gravar no iCloud Drive. Em Ajustes do Sistema › Geral › Compartilhamento › Início de Sessão Remoto (i), ligue 'Permitir acesso total ao disco para usuários remotos'."
+
+common=(--ignore-config --no-playlist --no-mtime --no-colors --no-warnings --no-simulate --ffmpeg-location "$(command -v ffmpeg)")
+
+explain() {
+  local t; t="$(cat "$LOG" 2>/dev/null)"
+  if grep -qi 'Unsupported URL' <<<"$t"; then fail "Link não suportado. Copie o link do post em si."
+  elif grep -qiE 'login|log in|sign in|private|cookies' <<<"$t"; then fail "Esse post pede login. Baixe pelo Prise no Mac usando os cookies do navegador."
+  elif grep -qiE 'HTTP Error 40[3]|HTTP Error 429|nsig|signature' <<<"$t"; then fail "O site mudou algo. No Mac, rode: brew upgrade yt-dlp"
+  elif grep -qiE 'No video formats' <<<"$t"; then fail "Não achei vídeo nesse post."
+  else fail "$(grep -E 'ERROR' <<<"$t" | tail -1 | cut -c1-200)"; fi
+}
+
+case "$mode" in
+  video)
+    file="$(yt-dlp "${common[@]}" -P "$OUT" \
+      -o "%(title).90B [%(id)s] %(height&{}p|video)s.%(ext)s" \
+      -f "bv*[height<=1080]+ba/b[height<=1080]/b" -S "res,vcodec:h264,acodec:aac" --merge-output-format mp4 \
+      --print after_move:filepath -- "$url" 2>"$LOG" | tail -1)" || explain
+    ;;
+  mp3)
+    file="$(yt-dlp "${common[@]}" -P "$OUT" \
+      -o "%(title).90B [%(id)s] audio.%(ext)s" -f "ba/b" -x --audio-format mp3 --audio-quality 192K \
+      --print after_move:filepath -- "$url" 2>"$LOG" | tail -1)" || explain
+    ;;
+  gif)
+    a="$(secs "${3:-0}")" || fail "Início inválido. Use minutos:segundos, como 0:05."
+    b="$(secs "${4:-10}")" || fail "Fim inválido. Use minutos:segundos, como 0:12."
+    len="$(awk -v a="$a" -v b="$b" 'BEGIN{ printf "%g", b-a }')"
+    awk -v l="$len" 'BEGIN{ exit !(l>0 && l<=60) }' || fail "O trecho precisa ter entre 0 e 60 segundos, com o fim depois do início."
+    rm -f "$CACHE"/gif-source.*
+    src="$(yt-dlp "${common[@]}" --force-overwrites -P "$CACHE" -o "gif-source.%(ext)s" -f "bv*/b" -S "res:720" \
+      --print after_move:filepath -- "$url" 2>"$LOG" | tail -1)" || explain
+    [[ -f "$src" ]] || explain
+    name="$(yt-dlp --ignore-config --no-playlist --no-warnings --skip-download -O "%(title).90B [%(id)s]" -- "$url" 2>/dev/null | tr '/:\\' '   ' | head -1)"
+    file="$OUT/${name:-video} gif 480px ${a}-${b}s.gif"
+    ffmpeg -hide_banner -nostdin -y -ss "$a" -t "$len" -i "$src" \
+      -vf "fps=15,scale='if(gte(iw,ih),480,-1)':'if(gte(iw,ih),-1,480)':flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+      -loop 0 "$file" 2>"$LOG" || fail "Não consegui gerar o GIF: $(tail -1 "$LOG" | cut -c1-160)"
+    rm -f "$src"
+    ;;
+esac
+
+[[ -n "${file:-}" && -f "$file" ]] || explain
+echo "OK|$(basename "$file")"
