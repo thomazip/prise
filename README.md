@@ -198,7 +198,7 @@ Tudo está em `index.html`, de cima para baixo:
 | Parte | O que faz |
 |---|---|
 | `<script id="claude-artifacts-manifest">` | Declara as permissões `full-access` e `notifications` |
-| `<style>` | Identidade visual: papel frio, tinta e um acento bordô; *Instrument Serif* itálico no nome, nos números e nos títulos, *Instrument Sans* no resto. Tema claro e escuro via `light-dark()`. |
+| `<style>` | Identidade visual: papel frio, tinta e um acento bordô; *Instrument Serif* nos números e títulos, em itálico só no nome, *Instrument Sans* no resto. Tema claro e escuro via `light-dark()`. |
 | `options()` | Transforma o JSON do yt-dlp nas opções de MP4/MP3 (rótulo, tamanho, codec, aviso de H.264) |
 | `renderClip()`, `renderReel()` | Cartão do vídeo e a carta de opções |
 | `run()` | Roda um programa sem shell, lendo stdout/stderr linha a linha |
