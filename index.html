@@ -244,7 +244,8 @@ let cur=null,job=null,ana=null,tok=0;
 /* web mode: the same page served by web/server.py on the Mac; the engine is reached over HTTP */
 const web=!!window.PRISE_WEB;
 let KEY='';
-if(web){const u=new URL(location.href),k=u.searchParams.get('k');if(k){localStorage.setItem('prise-key',k);history.replaceState(null,'',u.pathname)}KEY=localStorage.getItem('prise-key')||''}
+/* the key stays in the address: a Home Screen web app on iOS keeps its own storage and opens the URL it was added with */
+if(web){const u=new URL(location.href),k=u.searchParams.get('k');if(k)localStorage.setItem('prise-key',k);KEY=k||localStorage.getItem('prise-key')||'';if(KEY&&!k)history.replaceState(null,'','/?k='+encodeURIComponent(KEY))}
 const api=async(path,body)=>{const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Prise-Key':KEY,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});if(r.status===401)throw new Error('chave');return r.json()};
 const fileUrl=(f,dl)=>`/api/file?f=${encodeURIComponent(f)}&k=${encodeURIComponent(KEY)}${dl?'&dl=1':''}`;
 const fileBtns=(f,cls='')=>`<a class="btn ${cls}" href="${esc(fileUrl(f,1))}" download>Baixar</a><a class="btn" href="${esc(fileUrl(f))}" target="_blank" rel="noopener">Abrir</a>`;

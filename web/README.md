@@ -29,7 +29,7 @@ Na primeira vez, o macOS pode perguntar se o Python pode **aceitar conexões** (
 
 ## No iPhone
 
-1. Mande o endereço para o iPhone (AirDrop, Notas) e abra no **Safari**. A chave fica guardada no iPhone e some da barra de endereço.
+1. Mande o endereço para o iPhone (AirDrop, Notas) e abra no **Safari**. A chave fica no endereço de propósito: o app da Tela de Início do iPhone tem armazenamento separado do Safari e abre exatamente o endereço com que foi adicionado.
 2. Toque em **Compartilhar › Adicionar à Tela de Início**. O Prise vira um ícone, como um app.
 3. Para usar: copie o link do post, abra o Prise, cole e toque em **Analisar**. Escolha MP4, MP3 ou GIF.
 4. No fim:
