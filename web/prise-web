@@ -1,0 +1,61 @@
+#!/bin/bash
+# prise-web: liga, desliga e mostra o endereço do Prise Web (servidor do Prise para o iPhone).
+#
+#   prise-web start     liga agora e sempre que você entrar no Mac (LaunchAgent)
+#   prise-web stop      desliga e tira do início automático
+#   prise-web link      mostra o endereço com a chave para abrir no iPhone
+#   prise-web status    diz se está rodando
+#   prise-web run       roda no Terminal, em primeiro plano (para testar)
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+LABEL="com.prise.web"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+LOGDIR="$HOME/Library/Logs/Prise"
+PORT="${PRISE_PORT:-8642}"
+KEYFILE="$HOME/Library/Application Support/Prise/web-key"
+PY="$(for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do [ -x "$p" ] && echo "$p" && break; done)"
+
+link() {
+  [ -f "$KEYFILE" ] || { echo "Ainda sem chave: rode 'prise-web start' primeiro."; exit 1; }
+  local host; host="$(scutil --get LocalHostName 2>/dev/null || hostname -s)"
+  echo "No iPhone (mesmo Wi-Fi), abra no Safari:"
+  echo "  http://$host.local:$PORT/?k=$(cat "$KEYFILE")"
+  local ts; ts="$(command -v tailscale || ls /Applications/Tailscale.app/Contents/MacOS/Tailscale 2>/dev/null || true)"
+  if [ -n "$ts" ]; then
+    local tsname; tsname="$("$ts" status --json 2>/dev/null | "$PY" -c 'import json,sys;print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null || true)"
+    [ -n "$tsname" ] && echo "Fora de casa (Tailscale):" && echo "  http://$tsname:$PORT/?k=$(cat "$KEYFILE")"
+  fi
+}
+
+case "${1:-}" in
+  run) exec "$PY" "$HERE/server.py" ;;
+  start)
+    mkdir -p "$LOGDIR" "$(dirname "$PLIST")"
+    cat >"$PLIST" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$LABEL</string>
+  <key>ProgramArguments</key><array><string>$PY</string><string>$HERE/server.py</string></array>
+  <key>EnvironmentVariables</key><dict><key>PRISE_PORT</key><string>$PORT</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$LOGDIR/web.log</string>
+  <key>StandardErrorPath</key><string>$LOGDIR/web.log</string>
+</dict></plist>
+EOF
+    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+    launchctl bootstrap "gui/$(id -u)" "$PLIST"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.5; done
+    echo "Prise Web ligado (inicia sozinho quando você entra no Mac)."
+    link ;;
+  stop)
+    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+    rm -f "$PLIST"
+    echo "Prise Web desligado e fora do início automático." ;;
+  link) link ;;
+  status)
+    if curl -s -o /dev/null "http://127.0.0.1:$PORT/"; then echo "Rodando na porta $PORT."; else echo "Parado."; fi ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

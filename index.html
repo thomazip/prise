@@ -2,7 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prise">
+<meta name="theme-color" content="#1d36d6">
 <title>Prise</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","notifications"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -147,6 +151,9 @@ pre.log:empty{display:none}
 .tools li{display:flex;gap:10px;align-items:baseline;font-size:15px}
 .tools small{color:var(--soft);overflow-wrap:anywhere}
 [hidden]{display:none!important}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.hist .b a.btn{min-height:34px;padding:0 12px;font-size:14px}
+.web .bar{padding-top:env(safe-area-inset-top);height:calc(54px + env(safe-area-inset-top))}
 @media(max-width:600px){
 .clip{grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:start}
 .clip h1{font-size:24px}
@@ -228,6 +235,13 @@ const BREW_CMD='/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Hom
 let D=null,demo=true,HOME='',DIRS=[],ENV={},T={},ready=false;
 let S={dest:'~/Downloads/Prise',cookies:'',h264:true,history:[]};
 let cur=null,job=null,ana=null,tok=0;
+/* web mode: the same page served by web/server.py on the Mac; the engine is reached over HTTP */
+const web=!!window.PRISE_WEB;
+let KEY='';
+if(web){const u=new URL(location.href),k=u.searchParams.get('k');if(k){localStorage.setItem('prise-key',k);history.replaceState(null,'',u.pathname)}KEY=localStorage.getItem('prise-key')||''}
+const api=async(path,body)=>{const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Prise-Key':KEY,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});if(r.status===401)throw new Error('chave');return r.json()};
+const fileUrl=(f,dl)=>`/api/file?f=${encodeURIComponent(f)}&k=${encodeURIComponent(KEY)}${dl?'&dl=1':''}`;
+const fileBtns=(f,cls='')=>`<a class="btn ${cls}" href="${esc(fileUrl(f,1))}" download>Baixar</a><a class="btn" href="${esc(fileUrl(f))}" target="_blank" rel="noopener">Abrir</a>`;
 
 /* ---------- formatting ---------- */
 const nf1=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
@@ -379,8 +393,8 @@ function renderTools(){
 /* ---------- state ---------- */
 let saveT;
 const statePath=()=>`${HOME}/Library/Application Support/${APP}/state.json`;
-async function load(){try{S={...S,...JSON.parse(await D.fs.readFile(statePath(),'utf8'))}}catch(e){}}
-function save(){if(demo)return;clearTimeout(saveT);saveT=setTimeout(async()=>{try{await D.fs.mkdir(`${HOME}/Library/Application Support/${APP}`,{recursive:true});await D.fs.writeFile(statePath(),JSON.stringify(S,null,1),'utf8')}catch(e){console.error(e)}},250)}
+async function load(){if(web){try{S={...S,...JSON.parse(localStorage.getItem('prise-state')||'{}')}}catch(e){}return}try{S={...S,...JSON.parse(await D.fs.readFile(statePath(),'utf8'))}}catch(e){}}
+function save(){if(demo)return;if(web){localStorage.setItem('prise-state',JSON.stringify(S));return}clearTimeout(saveT);saveT=setTimeout(async()=>{try{await D.fs.mkdir(`${HOME}/Library/Application Support/${APP}`,{recursive:true});await D.fs.writeFile(statePath(),JSON.stringify(S,null,1),'utf8')}catch(e){console.error(e)}},250)}
 function syncSettings(){$('#dest').value=S.dest;$('#cookies').value=S.cookies;$('#h264').checked=S.h264;$('#hcount').textContent=S.history.length?S.history.length:''}
 
 /* ---------- gate: install, permission, setup ---------- */
@@ -390,6 +404,9 @@ function gate(kind){
   g.hidden=false;
   if(kind==='perm')g.innerHTML=`<h2>Permitir acesso ao Mac</h2><p>O Prise roda o yt-dlp e o ffmpeg aqui no seu Mac e salva os arquivos na pasta que você escolher. Para isso ele precisa de acesso total.</p><div class="row"><button class="btn y" type="button" data-act="perm">Permitir acesso</button></div>`;
   else if(kind==='denied')g.innerHTML=`<h2>Acesso negado</h2><p>Sem acesso ao Mac o Prise não consegue baixar nada. Você pode liberar nas permissões do app.</p><div class="row"><button class="btn y" type="button" data-act="manage">Abrir permissões</button><button class="btn ghost" type="button" data-act="recheck">Verificar de novo</button></div>`;
+  else if(kind==='webkey')g.innerHTML=`<h2>Falta a chave de acesso</h2><p>Por segurança, o Prise no Mac só atende quem tem a chave. No Mac, abra o Terminal e rode <code>~/Projetos/prise/web/prise-web link</code>. Abra aqui o endereço completo que aparecer: a chave fica guardada neste aparelho.</p>`;
+  else if(kind==='webdown')g.innerHTML=`<h2>O Mac não respondeu</h2><p>Confira se o Mac está ligado, acordado e no mesmo Wi-Fi, e se o Prise Web está rodando nele.</p><div class="row"><button class="btn y" type="button" data-act="reload">Tentar de novo</button></div>`;
+  else if(kind==='webtools')g.innerHTML=`<h2>Falta preparar o Mac</h2><p>O Mac ainda não tem o yt-dlp e o ffmpeg. Abra o app Prise no Mac e siga a preparação, ou rode no Terminal: <code>brew install yt-dlp ffmpeg</code>.</p><div class="row"><button class="btn y" type="button" data-act="reload">Verificar de novo</button></div>`;
   else if(kind==='unavail')g.innerHTML=`<h2>Acesso indisponível agora</h2><p>O Claude ainda está carregando ou outra organização está selecionada nele. Aguarde um instante.</p><div class="row"><button class="btn y" type="button" data-act="recheck">Verificar de novo</button></div>`;
   else if(kind==='setup'){
     const li=(ok,n,d)=>`<li><span class="dot ${ok?'ok':''}"></span><span><strong>${n}</strong> <small>${ok?esc(d):'não encontrado'}</small></span></li>`;
@@ -438,7 +455,7 @@ async function analyze(){
   if(ana){ana.kill().catch(()=>{})}
   cur=null;$('#clip').hidden=true;$('#sample').hidden=true;$('#run').hidden=true;
   blankReel();$('#frames').innerHTML=`<div class="frame blank" style="flex:1 0 100%"><span class="fm" style="font-size:15px">Lendo o post…</span></div>`;
-  const r=await run(T['yt-dlp'],['-J','--no-warnings','--ignore-config','--no-playlist',...cookieArgs(),'--',url],{proc:p=>ana=p});
+  const r=web?await api('/api/analyze',{url,cookies:S.cookies}).catch(e=>({out:'',err:e.message==='chave'?'Chave de acesso inválida. Abra o link completo que aparece no Mac.':'Unable to download: o Mac não respondeu ('+e.message+')'})):await run(T['yt-dlp'],['-J','--no-warnings','--ignore-config','--no-playlist',...cookieArgs(),'--',url],{proc:p=>ana=p});
   if(my!==tok)return;
   ana=null;
   let j=null;try{j=JSON.parse(r.out)}catch(e){}
@@ -461,6 +478,7 @@ function choose(i){
 async function loadThumb(my){
   const it=cur.item,u=it.thumbnail||(it.thumbnails||[]).slice(-1)[0]?.url;
   if(!u||!/^https?:/.test(u))return;
+  if(web){cur.thumb=u.replace(/'/g,'%27').replace(/"/g,'%22').replace(/\)/g,'%29');renderClip();return}
   const dir=`${HOME}/Library/Caches/${APP}`,f=dir+'/thumb';
   try{
     await D.fs.mkdir(dir,{recursive:true});
@@ -492,6 +510,7 @@ function startUI(label,kind){
 async function download(kind,val,label){
   if(job||!cur)return;
   if(demo)return demoDownload(kind,label);
+  if(web)return webJob({kind,val:+val||0,label});
   const dest=expand(S.dest);
   try{await D.fs.mkdir(dest,{recursive:true})}catch(e){showErr(`Não consegui criar a pasta ${dest}. Escolha outra em Ajustes.`,'Pasta de destino inválida');return}
   const a=['--ignore-config','--newline','--progress','--no-simulate','--no-mtime','--no-colors','--no-playlist','--ffmpeg-location',T.ffmpeg,'-P',dest,
@@ -527,12 +546,12 @@ async function download(kind,val,label){
   if(r.code===0)finish(j.file,title,label,kind,siteName);
   else{$('#run').hidden=true;showErr(r.err||`yt-dlp terminou com código ${r.code}.`)}
 }
-function finish(file,title,label,kind,siteName){
-  if(file){S.history.unshift({path:file,title,label,kind,site:siteName,at:Date.now()});S.history=S.history.slice(0,40);save();syncSettings()}
+function finish(file,title,label,kind,siteName,name){
+  if(file){S.history.unshift({path:web?name:file,f:web?file:undefined,title,label,kind,site:siteName,at:Date.now()});S.history=S.history.slice(0,40);save();syncSettings()}
   $('#pct').textContent='100%';$('#fill').style.width='100%';$('#meter').classList.remove('busy');
-  $('#ph').textContent='Pronto';$('#sub').textContent=file?file.split('/').pop():`Salvo em ${S.dest}`;
-  $('#acts').innerHTML=file?`<button class="btn k" type="button" data-act="open" data-p="${esc(file)}">Abrir</button><button class="btn" type="button" data-act="finder" data-p="${esc(file)}">Mostrar no Finder</button>`:`<button class="btn" type="button" data-act="dest">Abrir pasta</button>`;
-  if(!document.hasFocus())D.notification?.show({body:`Pronto: ${title} (${label})`.slice(0,300)}).catch(()=>{});
+  $('#ph').textContent='Pronto';$('#sub').textContent=web?name:file?file.split('/').pop():`Salvo em ${S.dest}`;
+  $('#acts').innerHTML=web?fileBtns(file,'k'):file?`<button class="btn k" type="button" data-act="open" data-p="${esc(file)}">Abrir</button><button class="btn" type="button" data-act="finder" data-p="${esc(file)}">Mostrar no Finder</button>`:`<button class="btn" type="button" data-act="dest">Abrir pasta</button>`;
+  if(!web&&!document.hasFocus())D.notification?.show({body:`Pronto: ${title} (${label})`.slice(0,300)}).catch(()=>{});
 }
 
 /* GIF: fetch a small video-only copy into Caches (reused for further GIFs of the same post), then ffmpeg with a two-step palette */
@@ -541,6 +560,7 @@ async function makeGif(w,label){
   if(job||!cur)return;
   const t=trimRange();if(t.err){showErr(t.err,'Trecho inválido');return}
   if(demo)return demoDownload('g',label);
+  if(web)return webJob({kind:'g',val:w,label,a:t.a,b:t.b});
   const dest=expand(S.dest),cache=`${HOME}/Library/Caches/${APP}`,g=GIF[w];
   try{await D.fs.mkdir(dest,{recursive:true});await D.fs.mkdir(cache,{recursive:true})}catch(e){showErr(`Não consegui criar a pasta ${dest}. Escolha outra em Ajustes.`,'Pasta de destino inválida');return}
   const it=cur.item,title=it.title||'Sem título',siteName=cur.site,key=`${cur.url}|${cur.pi}|${g.src}`;
@@ -577,8 +597,8 @@ async function makeGif(w,label){
 async function renderHist(){
   const L=$('#histList');
   if(!S.history.length){L.innerHTML='<li class="empty" style="display:block;border:0">Nada baixado ainda. Os últimos 40 arquivos aparecem aqui.</li>';return}
-  L.innerHTML=S.history.map((h,i)=>`<li><span class="tag ${h.kind==='a'?'a':''}">${esc(h.kind==='a'?'MP3':h.kind==='g'?'GIF':h.label)}</span><span class="t">${esc(h.title)}</span><span class="w">${esc(h.site||'')}${h.site?' · ':''}${esc(h.kind==='a'?h.label:h.kind==='g'?h.label.replace('GIF ','')+' px':'MP4')} · ${esc(new Date(h.at).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))}</span><span class="b" data-i="${i}"><button class="btn" type="button" data-act="finder" data-p="${esc(h.path)}">Finder</button><button class="btn" type="button" data-act="open" data-p="${esc(h.path)}">Abrir</button></span></li>`).join('');
-  if(demo)return;
+  L.innerHTML=S.history.map((h,i)=>`<li><span class="tag ${h.kind==='a'?'a':''}">${esc(h.kind==='a'?'MP3':h.kind==='g'?'GIF':h.label)}</span><span class="t">${esc(h.title)}</span><span class="w">${esc(h.site||'')}${h.site?' · ':''}${esc(h.kind==='a'?h.label:h.kind==='g'?h.label.replace('GIF ','')+' px':'MP4')} · ${esc(new Date(h.at).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))}</span><span class="b" data-i="${i}">${web?(h.f?fileBtns(h.f):''):`<button class="btn" type="button" data-act="finder" data-p="${esc(h.path)}">Finder</button><button class="btn" type="button" data-act="open" data-p="${esc(h.path)}">Abrir</button>`}</span></li>`).join('');
+  if(demo||web)return;
   for(const [i,h] of S.history.entries()){
     const ok=await D.fs.exists(h.path).catch(()=>true);
     if(!ok){const b=L.querySelector(`[data-i="${i}"]`);if(b)b.outerHTML='<span class="gone">Arquivo movido ou apagado</span>'}
@@ -626,10 +646,11 @@ $('#dest').addEventListener('change',e=>{S.dest=e.target.value.trim()||'~/Downlo
 $('#cookies').addEventListener('change',e=>{S.cookies=e.target.value;save()});
 $('#h264').addEventListener('change',e=>{S.h264=e.target.checked;save();if(cur&&!job){cur.opts=options(cur.item);renderReel()}});
 $('#openDest').onclick=async()=>{if(demo)return;const d=expand(S.dest);await D.fs.mkdir(d,{recursive:true}).catch(()=>{});D.shell.openPath(d).catch(e=>showErr(e.message,'Não consegui abrir a pasta'))};
-$('#recheck2').onclick=async()=>{if(demo)return;const ok=await findTools();ready=ok;gate(ok?null:'setup')};
+$('#recheck2').onclick=async()=>{if(demo)return;if(web)return webTools();const ok=await findTools();ready=ok;gate(ok?null:'setup')};
 $('#upd').onclick=async()=>{
   if(demo||!T['yt-dlp'])return;
   const b=$('#upd'),log=$('#updLog');b.disabled=true;log.textContent='';
+  if(web){log.textContent='Atualizando no Mac…';const r=await api('/api/update',{}).catch(e=>({code:-1,log:e.message}));log.textContent=r.log+(r.code===0?'\nPronto.':`\nTerminou com código ${r.code}.`);await webTools();b.disabled=false;return}
   const viaBrew=T.brew&&/homebrew|usr\/local/i.test(T['yt-dlp']);
   const r=await run(viaBrew?T.brew:T['yt-dlp'],viaBrew?['upgrade','yt-dlp']:['-U'],{line:l=>{log.textContent+=l+'\n';log.scrollTop=log.scrollHeight}});
   log.textContent+=r.code===0?'\nPronto.':`\nTerminou com código ${r.code}.`;
@@ -650,6 +671,7 @@ document.addEventListener('click',async e=>{
   else if(a==='recheck'){(await D.permissions.state('full-access').catch(()=>''))==='granted'?boot():checkPerm()}
   else if(a==='copy'){navigator.clipboard.writeText(BREW_CMD).then(()=>{b.textContent='Copiado'},()=>{b.textContent='Selecione e copie'})}
   else if(a==='brew')brewInstall();
+  else if(a==='reload')location.reload();
   else if(a==='dest')$('#openDest').click();
   else if((a==='open'||a==='finder')&&!demo){
     const p=b.dataset.p;
@@ -686,9 +708,45 @@ function drawIcon(){
   return c.toDataURL('image/png');
 }
 
+/* ---------- web engine ---------- */
+async function webTools(){
+  try{const v=await api('/api/tools');T={'yt-dlp':v['yt-dlp'].path,ffmpeg:v.ffmpeg.path,brew:v.brew.path,v:{ytdlp:v['yt-dlp'].v,ffmpeg:v.ffmpeg.v,brew:v.brew.v}};
+    $('#dest').value=v.dest;ready=!!(T['yt-dlp']&&T.ffmpeg);renderTools();gate(ready?null:'webtools')}
+  catch(e){ready=false;gate(e.message==='chave'?'webkey':'webdown')}
+}
+async function webJob(o){
+  const title=cur.item.title||'Sem título',siteName=cur.site;
+  startUI(o.label,o.kind);
+  let v,miss=0;
+  try{v=await api('/api/job',{...o,url:cur.url,pi:cur.pi||0,cookies:S.cookies,h264:S.h264,title,id:cur.item.id||''})}catch(e){v={err:e.message==='chave'?'Chave de acesso inválida.':'O Mac não respondeu.'}}
+  if(!v.id){job=null;setBusy(false);$('#run').hidden=true;showErr(v.err||'O Mac não respondeu.','Não deu para começar');return}
+  const id=v.id;job.proc={kill:()=>api('/api/cancel',{id})};
+  while(true){
+    await new Promise(r=>setTimeout(r,700));
+    if(!job)return;
+    try{v=await api('/api/job?id='+id);miss=0}catch(e){if(++miss>40){job=null;setBusy(false);$('#run').hidden=true;showErr('Perdi a conexão com o Mac no meio do download. O arquivo pode ter sido salvo na pasta do Prise no Mac.','O Mac parou de responder');return}continue}
+    if(!job)return;
+    Object.assign(job,{phase:v.phase,pct:v.pct,speed:v.speed,eta:v.eta});paint();
+    if(v.done)break;
+  }
+  const j=job;job=null;setBusy(false);
+  if(j.cancel||v.cancel){$('#run').hidden=true;return}
+  if(v.err||!v.file){$('#run').hidden=true;showErr(v.err||'Terminou sem arquivo.');return}
+  finish(v.file,title,o.label,o.kind,siteName,v.name);
+}
+
 /* ---------- start ---------- */
 (async()=>{
   blankReel();syncSettings();
+  if(web){
+    demo=false;document.documentElement.classList.add('web');
+    $('.hint').textContent='Cole o link e toque em Analisar. O Mac baixa e o arquivo vem para cá.';
+    $('#dest').disabled=true;$('#openDest').hidden=true;$('#dest').nextElementSibling.textContent='Pasta no Mac onde o Prise Web guarda os arquivos.';
+    const l=document.createElement('link');l.rel='apple-touch-icon';l.href=drawIcon();document.head.append(l);
+    await load();syncSettings();
+    if(!KEY){gate('webkey');return}
+    await webTools();return;
+  }
   try{D=window.claude?.use?await window.claude.use('desktop'):null}catch(e){D=null}
   if(!D?.fs){
     demo=true;$('#demo').hidden=false;

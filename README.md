@@ -9,7 +9,7 @@ App pessoal de Mac para baixar vídeos e áudios de posts de qualquer rede socia
 - **GIF**: escolha um trecho (até 60 s) e gere um GIF em loop de 640, 480 ou 320 px
 - Funciona com YouTube, X/Twitter, Instagram, TikTok, Facebook, Reddit, Vimeo, Threads, Bluesky, Kwai, Pinterest, Twitch e [mais de mil sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)
 
-**No iPhone:** um Atalho manda o link para o Mac, que baixa e salva no iCloud Drive. Veja [iphone/README.md](iphone/README.md).
+**No iPhone:** abra o **Prise Web** no Safari: a mesma tela, servida pelo seu Mac, que faz o download e manda o arquivo para o iPhone. Veja [web/README.md](web/README.md). Há também um caminho por Atalho, em [iphone/README.md](iphone/README.md).
 
 Feito para uso pessoal (memes, principalmente). Custo zero, sem servidor, tudo open source e **tudo roda no seu Mac**: nenhum link ou arquivo passa por serviço de terceiros.
 
