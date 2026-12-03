@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prise</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","notifications"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  everyday tool, calm and quick, made by a careful studio
+   IDEA   a cutting-room bench: leader tape, a strip of 35mm film, the optical soundtrack on its edge
+   PICTURE the film strip: each frame is one MP4 resolution, the soundtrack lane holds the MP3 options
+   COLOUR cobalt leader band, film black, lit-frame white, cut-mark yellow; night = same bench in a dark room
+   TYPE   Big Shoulders Display (edge-print numerals) + Instrument Sans
+   LAYOUT band (title bar + link) on top, clip card, film strip full width, progress under it; sheets slide from the right */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0f2e);--ink:light-dark(#0b0d17,#eef0ff);--soft:light-dark(#555b75,#a7add6);--cobalt:light-dark(#1d36d6,#1a2bb0);--cobalt2:light-dark(#1529b3,#121f86);--film:#000;--lit:#ffffff;--cut:#ffd23a;--line:light-dark(#e2e4ef,#222a5e);--panel:light-dark(#f4f5fb,#111843);--bad:light-dark(#c4161c,#ff7a7f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",-apple-system,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cut);outline-offset:2px}
+.disp{font-family:"Big Shoulders Display",Impact,"Arial Narrow",sans-serif}
+.band{background:var(--cobalt);color:#fff;padding:0 max(4vw,16px) 22px}
+.bar{display:flex;align-items:center;gap:12px;height:54px;app-region:drag;-webkit-app-region:drag;user-select:none}
+.app .bar{padding-left:74px}
+.brand{display:flex;align-items:center;gap:9px;font-size:24px;font-weight:800;letter-spacing:.01em;margin-right:auto}
+.brand svg{width:20px;height:24px}
+.nav{display:flex;gap:6px;app-region:no-drag;-webkit-app-region:no-drag}
+.nav button{background:transparent;border:0;border-radius:8px;padding:6px 12px;color:#fff;font-weight:500;min-height:34px}
+.nav button:hover{background:var(--cobalt2)}
+.nav b{font-weight:600;color:var(--cut);margin-left:4px}
+.demo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--cobalt2);border-radius:10px;padding:10px 14px;margin:2px 0 14px;font-size:14px}
+.demo p{margin:0;flex:1 1 260px}
+form.go{display:flex;gap:8px}
+.go input{flex:1;height:58px;border:0;border-radius:12px;padding:0 18px;font-size:18px;background:#fff;color:#0b0d17}
+.go input::placeholder{color:#6d7290}
+.btn{border:0;border-radius:10px;padding:0 18px;min-height:44px;font-weight:600;background:var(--panel);color:var(--ink)}
+.btn:hover{filter:brightness(.96)}
+.btn.y{background:var(--cut);color:#0b0d17}
+.btn.k{background:var(--ink);color:var(--bg)}
+.btn.ghost{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.go .btn{height:58px;padding:0 24px;font-size:17px}
+.hint{font-size:13px;margin-top:8px;opacity:.85}
+main{padding:22px max(4vw,16px) 40px;max-width:1240px;margin:0 auto}
+.gate{background:var(--panel);border-radius:14px;padding:20px 22px;margin-bottom:22px}
+.gate h2{margin:0 0 4px;font-size:20px}
+.gate p{margin:0 0 14px;color:var(--soft);max-width:62ch}
+.gate .row{display:flex;flex-wrap:wrap;gap:8px}
+.checks{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:6px}
+.checks li{display:flex;gap:10px;align-items:baseline}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--bad);transform:translateY(1px)}
+.dot.ok{background:#1ea55b}
+.checks small{color:var(--soft)}
+.cmd{display:flex;gap:8px;align-items:stretch;margin-bottom:12px}
+.cmd code{flex:1;background:var(--film);color:#fff;border-radius:10px;padding:12px 14px;font:13px/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+pre.log{background:var(--film);color:#d9dcf0;border-radius:10px;padding:12px 14px;font:12.5px/1.5 ui-monospace,Menlo,monospace;max-height:200px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0}
+pre.log:empty{display:none}
+.clip{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:20px;align-items:center;margin-bottom:22px}
+.thumb{aspect-ratio:16/9;border-radius:6px;background:var(--film) center/cover no-repeat;display:grid;place-items:center;color:#fff8;font-size:13px;overflow:hidden}
+.site{font-size:14px;font-weight:600;color:var(--cobalt)}
+:root:not([data-theme=light]) .site{color:light-dark(var(--cobalt),#8fa0ff)}
+.clip h1{margin:2px 0 6px;font:800 clamp(26px,3.6vw,36px)/1.05 "Big Shoulders Display",Impact,sans-serif;letter-spacing:.005em;text-wrap:balance;overflow-wrap:anywhere}
+.facts{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--soft);font-size:15px}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pick button{border:0;border-radius:8px;padding:6px 12px;background:var(--panel);min-height:36px}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sample{font-size:13px;color:var(--soft);margin:-12px 0 16px}
+.strip{background:var(--film);color:#fff;border-radius:4px;padding:0 0 4px;margin:0 calc(-1*max(4vw,16px));overflow:hidden}
+@media(min-width:1100px){.strip{margin:0;border-radius:6px}}
+.sp{height:22px;background:var(--bg);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='22'%3E%3Crect x='7' y='6' width='12' height='10' rx='2.5'/%3E%3C/svg%3E") repeat-x left center;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='22'%3E%3Crect x='7' y='6' width='12' height='10' rx='2.5'/%3E%3C/svg%3E") repeat-x left center}
+.edge{display:flex;justify-content:space-between;gap:12px;padding:0 max(4vw,16px);font:600 14px/1 "Big Shoulders Display",sans-serif;color:var(--cut);letter-spacing:.03em;margin:2px 0 8px}
+.edge span:last-child{color:#fff9}
+.frames{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:max(4vw,16px);padding:0 max(4vw,16px) 4px;scrollbar-width:none}
+.frames::-webkit-scrollbar{display:none}
+.frame{flex:1 0 118px;scroll-snap-align:start;background:var(--lit);color:#0b0d17;border:0;border-radius:5px;min-height:150px;padding:12px 12px 10px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;position:relative;transition:transform .18s ease,background .18s ease}
+.frame:hover:not(:disabled){background:var(--cut);transform:translateY(-3px)}
+.frame:disabled{cursor:default;opacity:.55}
+.frame.blank{background:#ffffff12;box-shadow:inset 0 0 0 1.5px #ffffff2a;color:#fff6;cursor:default}
+.res{font:800 50px/0.95 "Big Shoulders Display",Impact,sans-serif;letter-spacing:-.01em}
+.res small{font-size:24px;font-weight:600;margin-left:1px}
+.fm{margin-top:auto;font-size:13.5px;line-height:1.35}
+.fm strong{display:block;font-weight:600;font-size:14.5px}
+.warn{display:inline-block;margin-top:5px;font-size:12.5px;font-weight:600;background:#0b0d17;color:var(--cut);border-radius:4px;padding:1px 6px}
+.track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 max(4vw,16px)}
+.snd{border:0;border-radius:5px;background:#16182a;color:#fff;min-height:74px;padding:10px 12px;text-align:left;position:relative;overflow:hidden;transition:background .18s ease}
+.snd svg{position:absolute;inset:0;width:100%;height:100%;color:#ffffff30}
+.snd span{position:relative;display:block}
+.snd .k{font:800 30px/1 "Big Shoulders Display",sans-serif}
+.snd .k small{font-size:16px;font-weight:600;margin-left:3px}
+.snd .z{font-size:13px;color:#fffc;margin-top:3px}
+.snd:hover:not(:disabled){background:var(--cut);color:#0b0d17}
+.snd:hover:not(:disabled) svg{color:#0b0d1726}
+.snd:hover:not(:disabled) .z{color:#0b0d17}
+.snd:disabled{opacity:.55;cursor:default}
+.strip .sp:last-child{margin-top:10px}
+.run{margin-top:22px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center}
+.run .pct{font:800 54px/1 "Big Shoulders Display",sans-serif;min-width:2.6ch;font-variant-numeric:tabular-nums}
+.run .ph{font-weight:600;font-size:17px}
+.run .sub{color:var(--soft);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter{grid-column:1/-1;height:10px;background:var(--panel);border-radius:5px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--cut);border-radius:5px;transition:width .25s linear}
+.meter.busy i{width:35%!important;animation:slide 1.1s ease-in-out infinite alternate}
+@keyframes slide{from{transform:translateX(0)}to{transform:translateX(186%)}}
+.run .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.err{margin-top:22px;border-left:4px solid var(--bad);padding:4px 0 4px 16px}
+.err h3{margin:0 0 4px;font-size:18px}
+.err p{margin:0 0 10px;color:var(--soft);max-width:64ch}
+.err details{margin-top:10px;font-size:14px}
+.err summary{cursor:pointer;color:var(--soft)}
+.scrim{position:fixed;inset:0;background:#05081a66;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--bg);box-shadow:-1px 0 0 var(--line);transform:translateX(102%);transition:transform .25s ease;display:flex;flex-direction:column;z-index:5}
+.sheet.on{transform:none}
+.sheet header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;min-height:54px;border-bottom:1px solid var(--line);app-region:no-drag;-webkit-app-region:no-drag}
+.sheet h2{margin:0;font:800 26px/1 "Big Shoulders Display",sans-serif}
+.sheet .body{overflow:auto;padding:16px 18px 30px}
+.x{background:transparent;border:0;min-width:44px;min-height:44px;border-radius:8px;font-size:22px;line-height:1}
+.x:hover{background:var(--panel)}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tag{grid-row:span 3;font:800 20px/1 "Big Shoulders Display",sans-serif;background:var(--film);color:#fff;border-radius:4px;padding:7px 8px;min-width:58px;text-align:center;align-self:start}
+.tag.a{background:var(--cut);color:#0b0d17}
+.hist .t{font-weight:600;overflow-wrap:anywhere}
+.hist .w{font-size:13px;color:var(--soft)}
+.hist .b{display:flex;gap:6px;margin-top:6px}
+.hist .b .btn{min-height:34px;padding:0 12px;font-size:14px}
+.gone{font-size:13px;color:var(--bad)}
+.empty{color:var(--soft);padding:20px 0}
+.f{margin-bottom:20px}
+.f label,.f .l{display:block;font-weight:600;margin-bottom:6px}
+.f input[type=text],.f select{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+.f .n{font-size:13px;color:var(--soft);margin-top:6px}
+.f .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.sw{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.sw input{width:20px;height:20px;accent-color:var(--cobalt);margin:2px 0 0;flex:none}
+.tools{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.tools li{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.tools small{color:var(--soft);overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:600px){
+.clip{grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:start}
+.clip h1{font-size:24px}
+.facts{font-size:14px;gap:2px 12px}
+.go .btn{padding:0 16px}
+.track{grid-template-columns:1fr}
+.snd{min-height:56px;display:flex;align-items:center;gap:14px}
+.snd .z{margin:0}
+.run{grid-template-columns:auto minmax(0,1fr)}
+.run .acts{grid-column:1/-1;justify-content:flex-start}
+.res{font-size:44px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:no-preference){.frames.roll .frame,.track.roll .snd{animation:roll .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*45ms)}}
+@keyframes roll{from{transform:translateX(60px);opacity:0}to{transform:none;opacity:1}}
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="bar">
+    <div class="brand disp"><svg viewBox="0 0 20 24" aria-hidden="true"><rect width="20" height="24" rx="2.5" fill="#000"/><rect x="5" y="5" width="10" height="14" rx="1.2" fill="#ffd23a"/><g fill="#1d36d6"><rect x="1.5" y="3" width="2" height="3" rx=".6"/><rect x="1.5" y="10.5" width="2" height="3" rx=".6"/><rect x="1.5" y="18" width="2" height="3" rx=".6"/><rect x="16.5" y="3" width="2" height="3" rx=".6"/><rect x="16.5" y="10.5" width="2" height="3" rx=".6"/><rect x="16.5" y="18" width="2" height="3" rx=".6"/></g></svg>Prise</div>
+    <nav class="nav"><button id="openHist" type="button">Baixados<b id="hcount"></b></button><button id="openSet" type="button">Ajustes</button></nav>
+  </div>
+  <div class="demo" id="demo" hidden><p id="demoText">Prévia com dados de exemplo. Instalado como app, o Prise baixa de verdade, direto no seu Mac.</p><button class="btn y" id="install" type="button" hidden>Instalar como app</button></div>
+  <form class="go" id="go" autocomplete="off">
+    <input id="url" type="text" inputmode="url" spellcheck="false" placeholder="Cole o link de um post ou vídeo" aria-label="Link do vídeo">
+    <button class="btn y" type="submit">Analisar</button>
+  </form>
+  <div class="hint">⌘V em qualquer lugar da janela analisa o link. Arrastar um link para cá também funciona.</div>
+</div>
+<main>
+  <section class="gate" id="gate" hidden></section>
+  <section class="clip" id="clip" hidden></section>
+  <p class="sample" id="sample" hidden>Vídeo e opções de exemplo.</p>
+  <section class="strip" id="reel" aria-label="Opções de download">
+    <div class="sp"></div>
+    <div class="edge"><span>Vídeo MP4</span><span id="edgeV"></span></div>
+    <div class="frames" id="frames"></div>
+    <div class="edge" style="margin-top:14px"><span>Áudio MP3</span><span id="edgeA"></span></div>
+    <div class="track" id="track"></div>
+    <div class="sp"></div>
+  </section>
+  <section class="run" id="run" hidden aria-live="polite">
+    <div class="pct" id="pct">0%</div>
+    <div><div class="ph" id="ph">Preparando</div><div class="sub" id="sub"></div></div>
+    <div class="acts" id="acts"></div>
+    <div class="meter" id="meter"><i id="fill"></i></div>
+  </section>
+  <section class="err" id="err" hidden role="alert"></section>
+</main>
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="hist" aria-label="Baixados">
+  <header><h2>Baixados</h2><div><button class="btn ghost" id="clearHist" type="button" style="min-height:36px;font-size:14px">Limpar lista</button> <button class="x" data-close type="button" aria-label="Fechar">×</button></div></header>
+  <div class="body"><ul class="hist" id="histList"></ul></div>
+</aside>
+<aside class="sheet" id="set" aria-label="Ajustes">
+  <header><h2>Ajustes</h2><button class="x" data-close type="button" aria-label="Fechar">×</button></header>
+  <div class="body">
+    <p class="n" id="setDemo" hidden style="margin:0 0 16px;color:var(--soft)">Os ajustes passam a valer no app instalado.</p>
+    <div class="f"><label for="dest">Pasta de destino</label><input type="text" id="dest" spellcheck="false"><div class="n">Aceita ~ para a sua pasta pessoal.</div><div class="row"><button class="btn" id="openDest" type="button">Abrir pasta</button></div></div>
+    <div class="f"><label for="cookies">Cookies do navegador</label>
+      <select id="cookies"><option value="">Não usar</option><option value="chrome">Chrome</option><option value="safari">Safari</option><option value="firefox">Firefox</option><option value="brave">Brave</option><option value="edge">Edge</option><option value="arc">Arc</option></select>
+      <div class="n">Para posts que pedem login (privados, com restrição de idade). O Safari precisa de Acesso Total ao Disco para o Claude, em Ajustes do Sistema › Privacidade e Segurança.</div></div>
+    <div class="f"><label class="sw"><input type="checkbox" id="h264"><span><span class="l" style="margin:0">Priorizar H.264 + AAC</span><span class="n" style="display:block;margin:2px 0 0">Abre no QuickTime, WhatsApp e no iPhone. Desligado, pega o melhor codec (VP9, AV1).</span></span></label></div>
+    <div class="f"><span class="l">Ferramentas</span><ul class="tools" id="tools"></ul>
+      <div class="row"><button class="btn" id="upd" type="button">Atualizar yt-dlp</button><button class="btn ghost" id="recheck2" type="button">Verificar de novo</button></div>
+      <pre class="log" id="updLog"></pre></div>
+  </div>
+</aside>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const APP='Prise';
+const WIN={titleBarStyle:'hiddenInset',width:880,height:780,minWidth:480,minHeight:560};
+const BREW_CMD='/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"';
+let D=null,demo=true,HOME='',DIRS=[],ENV={},T={},ready=false;
+let S={dest:'~/Downloads/Prise',cookies:'',h264:true,history:[]};
+let cur=null,job=null,ana=null,tok=0;
+
+/* ---------- formatting ---------- */
+const nf1=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
+const bytes=n=>{if(!n||!isFinite(n))return '';const u=['B','KB','MB','GB'];let i=0;while(n>=1000&&i<3){n/=1000;i++}return nf1.format(n)+' '+u[i]};
+const dur=s=>{s=Math.round(s||0);if(!s)return '';const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const views=n=>n?new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1}).format(n)+' visualizações':'';
+const SITES=[[/youtube\.com|youtu\.be/,'YouTube'],[/(^|\.)x\.com|twitter\.com/,'X'],[/instagram\.com/,'Instagram'],[/tiktok\.com/,'TikTok'],[/facebook\.com|fb\.watch/,'Facebook'],[/reddit\.com|redd\.it/,'Reddit'],[/vimeo\.com/,'Vimeo'],[/threads\.(net|com)/,'Threads'],[/bsky\.app/,'Bluesky'],[/kwai/,'Kwai'],[/pinterest\.|pin\.it/,'Pinterest'],[/twitch\.tv/,'Twitch']];
+const site=(u,it)=>{let h='';try{h=new URL(u).hostname}catch(e){}for(const[r,n]of SITES)if(r.test(h))return n;return it?.extractor_key||h.replace(/^www\./,'')};
+const codec=v=>{v=(v||'').toLowerCase();if(/^(avc|h264)/.test(v))return 'H.264';if(/^(vp0?9)/.test(v))return 'VP9';if(/^av01/.test(v))return 'AV1';if(/^(hvc|hev|h265|hevc)/.test(v))return 'HEVC';return v?v.split('.')[0].toUpperCase():''};
+const normUrl=t=>{t=(t||'').trim();if(!t||/\s/.test(t))return '';if(!/^https?:\/\//i.test(t)){if(/^[\w-]+(\.[\w-]+)+\//.test(t))t='https://'+t;else return ''}return t};
+const expand=p=>{p=(p||'').trim()||'~/Downloads/Prise';if(p==='~')return HOME;if(p.startsWith('~/'))return HOME+p.slice(1);if(!p.startsWith('/'))return HOME+'/'+p;return p};
+
+/* ---------- options from yt-dlp JSON ---------- */
+function options(it){
+  const F=it.formats||[],sz=f=>f?(f.filesize||f.filesize_approx||0):0;
+  const vids=F.filter(f=>f.vcodec&&f.vcodec!=='none'&&f.height);
+  const auds=F.filter(f=>f.acodec&&f.acodec!=='none'&&(!f.vcodec||f.vcodec==='none'));
+  const byA=(a,b)=>(b.abr||b.tbr||0)-(a.abr||a.tbr||0);
+  const aac=auds.filter(a=>/mp4a|aac/.test(a.acodec||'')).sort(byA)[0];
+  const bestA=(S.h264&&aac)||auds.slice().sort(byA)[0];
+  const isH=f=>/^(avc|h264)/i.test(f.vcodec||'');
+  const seen=new Set(),v=[];
+  for(const h of [...new Set(vids.map(f=>f.height))].sort((a,b)=>b-a)){
+    const c=vids.filter(f=>f.height===h),h264=c.some(isH);
+    const pool=S.h264&&h264?c.filter(isH):c;
+    const best=pool.slice().sort((a,b)=>(b.tbr||0)-(a.tbr||0))[0];
+    const dim=best.width?Math.min(best.width,h):h;
+    const label=dim>=2160?'4K':dim>=1440?'2K':dim+'p';
+    if(seen.has(label))continue;seen.add(label);
+    let size=sz(best);if(size&&(!best.acodec||best.acodec==='none'))size+=sz(bestA);
+    v.push({h,label,dim,codec:codec(best.vcodec),h264,size});
+  }
+  if(!v.length&&F.some(f=>f.vcodec!=='none'))v.push({h:0,label:'Melhor',codec:'',h264:true,size:0});
+  const a=[320,192,128].map(k=>({k,size:it.duration?it.duration*k*125:0}));
+  return {v,a};
+}
+
+/* ---------- rendering ---------- */
+function wave(seed){let s=seed*7919+13,p='';const n=48;for(let i=0;i<n;i++){s=s*16807%2147483647;const h=6+(s%1000)/1000*30*(0.55+0.45*Math.sin(i/4+seed));p+=`<rect x="${i*100/n+0.4}%" y="${50-h/2}%" width="${100/n*0.55}%" height="${h}%" rx="1"/>`}return `<svg aria-hidden="true" fill="currentColor">${p}</svg>`}
+function blankReel(){
+  $('#frames').className='frames';$('#track').className='track';
+  $('#frames').innerHTML=['4K','1080p','720p','480p','360p'].map(l=>`<div class="frame blank" aria-hidden="true"><span class="res">${l.replace('p','<small>p</small>')}</span><span class="fm">Cole um link</span></div>`).join('');
+  $('#track').innerHTML=[320,192,128].map((k,i)=>`<div class="snd" aria-hidden="true" style="opacity:.45">${wave(i+1)}<span class="k">${k}<small>kbps</small></span></div>`).join('');
+  $('#edgeV').textContent='';$('#edgeA').textContent='';
+}
+function renderClip(){
+  const c=cur,it=c.item;
+  const thumb=c.thumb?`style="background-image:url('${c.thumb}')"`:'';
+  const pick=c.entries&&c.entries.length>1?`<div class="pick" role="group" aria-label="Vídeos do post">${c.entries.map((e,i)=>`<button type="button" data-pi="${i}" aria-pressed="${i===c.sel}">Vídeo ${i+1}</button>`).join('')}</div>`:'';
+  const facts=[it.uploader||it.channel||it.creator,views(it.view_count),dur(it.duration)].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('');
+  $('#clip').innerHTML=`<div class="thumb" ${thumb}>${c.thumb?'':esc(c.site)}</div><div><div class="site">${esc(c.site)}</div><h1>${esc(it.title||it.fulltitle||'Sem título')}</h1><div class="facts">${facts}</div>${pick}</div>`;
+  $('#clip').hidden=false;
+}
+function renderReel(){
+  const o=cur.opts,busy=!!job;
+  $('#frames').className='frames';$('#track').className='track';
+  void $('#frames').offsetWidth;
+  $('#frames').innerHTML=o.v.length?o.v.map((f,i)=>{
+    const big=f.label==='4K'||f.label==='2K'?`${f.label}`:f.label==='Melhor'?'Melhor':`${f.dim}<small>p</small>`;
+    const sub=f.label==='4K'||f.label==='2K'?`${f.dim}p · `:'';
+    return `<button class="frame" type="button" style="--i:${i}" data-k="v" data-v="${f.h}" data-l="${esc(f.label)}" ${busy?'disabled':''}><span class="res">${big}</span><span class="fm"><strong>${f.size?'≈ '+bytes(f.size):'Tamanho ?'}</strong>${sub}${esc(f.codec)}</span>${f.h264?'':'<span class="warn">Sem H.264</span>'}</button>`}).join('')
+    :`<div class="frame blank"><span class="fm">Sem vídeo neste post. Só o áudio está disponível.</span></div>`;
+  $('#track').innerHTML=o.a.map((a,i)=>`<button class="snd" type="button" style="--i:${i+o.v.length}" data-k="a" data-v="${a.k}" data-l="MP3 ${a.k}" ${busy?'disabled':''}>${wave(i+3)}<span class="k">${a.k}<small>kbps</small></span><span class="z">${a.size?'≈ '+bytes(a.size):''}</span></button>`).join('');
+  $('#frames').classList.add('roll');$('#track').classList.add('roll');
+  const nh=o.v.filter(f=>!f.h264).length;
+  $('#edgeV').textContent=nh?(S.h264?'Sem H.264 pode não abrir no QuickTime ou WhatsApp':'Sem H.264 pode não abrir no QuickTime ou WhatsApp'):'';
+  $('#edgeA').textContent=cur.item.duration?dur(cur.item.duration):'';
+}
+function setBusy(b){document.querySelectorAll('#reel button').forEach(x=>x.disabled=b)}
+
+/* ---------- errors ---------- */
+function explain(e){
+  const t=e||'';
+  if(/Unsupported URL/i.test(t))return['Link não suportado','Esse endereço não é de um site que o yt-dlp reconhece, ou não aponta direto para um post. Abra o post e copie o link dele.'];
+  if(/cookie/i.test(t)&&/(could not|failed|unable|permission|not permitted|decrypt|find)/i.test(t))return['Não deu para ler os cookies do navegador','Confira em Ajustes se escolheu o navegador certo. O Safari exige Acesso Total ao Disco para o Claude em Ajustes do Sistema › Privacidade e Segurança. Feche o navegador e tente de novo.','cookies'];
+  if(/No video formats|no formats|There's no video/i.test(t))return['Não achei vídeo nesse post','O post pode ser só imagem ou texto. Se for um carrossel, tente o link de outro item.'];
+  if(/login|log in|sign in|cookies|private|age|inappropriate|confirm you|not available|rate-limit/i.test(t))return['Esse post pede login','Pode ser privado, ter restrição de idade ou o site está limitando acessos anônimos. Em Ajustes, escolha o navegador em que você já está logado para usar os cookies dele.','cookies'];
+  if(/HTTP Error 40[3]|HTTP Error 429|nsig|signature|Precondition|Requested format is not available/i.test(t))return['O site mudou alguma coisa','Isso costuma se resolver atualizando o yt-dlp.','update'];
+  if(/Unable to download|getaddrinfo|timed out|Network is unreachable|Connection|resolve host|SSL/i.test(t))return['Sem conexão com o site','Confira sua internet e tente de novo.'];
+  return['Algo deu errado','Veja os detalhes técnicos abaixo. Atualizar o yt-dlp resolve a maioria dos casos.','update'];
+}
+function showErr(stderr,title){
+  const [h,p,act]=title?[title,stderr,null]:explain(stderr);
+  const tail=title?'':(stderr||'').trim().split('\n').slice(-14).join('\n');
+  $('#err').innerHTML=`<h3>${esc(h)}</h3><p>${esc(p)}</p><div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${act==='cookies'?'<button class="btn" type="button" data-act="set">Abrir ajustes</button>':''}${act==='update'?'<button class="btn" type="button" data-act="upd">Atualizar yt-dlp</button>':''}</div>${tail?`<details><summary>Detalhes técnicos</summary><pre class="log">${esc(tail)}</pre></details>`:''}`;
+  $('#err').hidden=false;
+}
+
+/* ---------- processes ---------- */
+function run(cmd,args,o={}){
+  return new Promise(res=>{
+    let out='',err='',bo='',be='',done=false,p;
+    const lines=(buf,cb)=>{let i;while((i=buf.indexOf('\n'))>=0){cb(buf.slice(0,i).replace(/\r$/,''));buf=buf.slice(i+1)}return buf};
+    const fin=code=>{if(done)return;done=true;if(o.line){if(bo)o.line(bo);if(be)o.line(be)}res({code,out,err})};
+    try{p=D.childProcess.spawn(cmd,args,{env:ENV})}catch(e){res({code:-1,out:'',err:String(e.message||e)});return}
+    o.proc&&o.proc(p);
+    p.stdout.on('data',c=>{if(!o.noOut)out+=c;if(o.line)bo=lines(bo+c,o.line)});
+    p.stderr.on('data',c=>{err=(err+c).slice(-20000);if(o.line)be=lines(be+c,o.line)});
+    p.on('close',c=>fin(c));
+    p.on('exit',c=>setTimeout(()=>fin(c),800));
+    p.on('error',e=>{err+=String(e.message||e);fin(-1)});
+  });
+}
+async function findTools(){
+  T={};
+  for(const n of ['yt-dlp','ffmpeg','brew'])for(const d of DIRS){const p=d+'/'+n;if(await D.fs.exists(p).catch(()=>false)){T[n]=p;break}}
+  T.v={};
+  if(T['yt-dlp'])T.v.ytdlp=(await run(T['yt-dlp'],['--version'])).out.trim();
+  if(T.ffmpeg){const r=await run(T.ffmpeg,['-hide_banner','-version']);T.v.ffmpeg=(r.out.match(/ffmpeg version (\S+)/)||[])[1]||''}
+  if(T.brew){const r=await run(T.brew,['--version']);T.v.brew=(r.out.match(/Homebrew (\S+)/)||[])[1]||''}
+  renderTools();
+  return !!(T['yt-dlp']&&T.ffmpeg);
+}
+function renderTools(){
+  if(demo){$('#tools').innerHTML=['yt-dlp','ffmpeg','Homebrew'].map(n=>`<li><span class="dot ok"></span><span>${n} <small>exemplo</small></span></li>`).join('');return}
+  const row=(n,k,v)=>`<li><span class="dot ${T[k]?'ok':''}"></span><span>${n} ${T[k]?`<small>${esc(v||'')} · ${esc(T[k])}</small>`:'<small>não encontrado</small>'}</span></li>`;
+  $('#tools').innerHTML=row('yt-dlp','yt-dlp',T.v?.ytdlp)+row('ffmpeg','ffmpeg',T.v?.ffmpeg)+row('Homebrew','brew',T.v?.brew);
+}
+
+/* ---------- state ---------- */
+let saveT;
+const statePath=()=>`${HOME}/Library/Application Support/${APP}/state.json`;
+async function load(){try{S={...S,...JSON.parse(await D.fs.readFile(statePath(),'utf8'))}}catch(e){}}
+function save(){if(demo)return;clearTimeout(saveT);saveT=setTimeout(async()=>{try{await D.fs.mkdir(`${HOME}/Library/Application Support/${APP}`,{recursive:true});await D.fs.writeFile(statePath(),JSON.stringify(S,null,1),'utf8')}catch(e){console.error(e)}},250)}
+function syncSettings(){$('#dest').value=S.dest;$('#cookies').value=S.cookies;$('#h264').checked=S.h264;$('#hcount').textContent=S.history.length?S.history.length:''}
+
+/* ---------- gate: install, permission, setup ---------- */
+function gate(kind){
+  const g=$('#gate');
+  if(!kind){g.hidden=true;g.innerHTML='';return}
+  g.hidden=false;
+  if(kind==='perm')g.innerHTML=`<h2>Permitir acesso ao Mac</h2><p>O Prise roda o yt-dlp e o ffmpeg aqui no seu Mac e salva os arquivos na pasta que você escolher. Para isso ele precisa de acesso total.</p><div class="row"><button class="btn y" type="button" data-act="perm">Permitir acesso</button></div>`;
+  else if(kind==='denied')g.innerHTML=`<h2>Acesso negado</h2><p>Sem acesso ao Mac o Prise não consegue baixar nada. Você pode liberar nas permissões do app.</p><div class="row"><button class="btn y" type="button" data-act="manage">Abrir permissões</button><button class="btn ghost" type="button" data-act="recheck">Verificar de novo</button></div>`;
+  else if(kind==='unavail')g.innerHTML=`<h2>Acesso indisponível agora</h2><p>O Claude ainda está carregando ou outra organização está selecionada nele. Aguarde um instante.</p><div class="row"><button class="btn y" type="button" data-act="recheck">Verificar de novo</button></div>`;
+  else if(kind==='setup'){
+    const li=(ok,n,d)=>`<li><span class="dot ${ok?'ok':''}"></span><span><strong>${n}</strong> <small>${ok?esc(d):'não encontrado'}</small></span></li>`;
+    const need=!T['yt-dlp']||!T.ffmpeg;
+    g.innerHTML=`<h2>Preparar o Mac</h2><p>O Prise usa duas ferramentas livres que rodam no seu Mac: o yt-dlp (baixa) e o ffmpeg (junta vídeo e áudio, converte para MP3). Elas são instaladas pelo Homebrew.</p>
+    <ul class="checks">${li(T.brew,'Homebrew',T.brew)}${li(T['yt-dlp'],'yt-dlp',T['yt-dlp'])}${li(T.ffmpeg,'ffmpeg',T.ffmpeg)}</ul>
+    ${!T.brew?`<p style="margin-bottom:8px;color:var(--ink)">Abra o Terminal, cole este comando e siga as instruções. Depois volte e clique em Verificar de novo.</p><div class="cmd"><code>${esc(BREW_CMD)}</code><button class="btn" type="button" data-act="copy">Copiar</button></div>`:''}
+    <div class="row">${T.brew&&need?'<button class="btn y" type="button" data-act="brew">Instalar yt-dlp e ffmpeg</button>':''}<button class="btn ghost" type="button" data-act="recheck">Verificar de novo</button></div><pre class="log" id="setupLog"></pre>`;
+  }
+}
+async function checkPerm(){
+  let st='unavailable';try{st=await D.permissions.state('full-access')}catch(e){}
+  if(st==='granted')return boot();
+  ready=false;gate(st==='prompt'?'perm':st==='denied'?'denied':'unavail');
+}
+async function boot(){
+  try{HOME=await D.os.homedir()}catch(e){gate('unavail');return}
+  DIRS=['/opt/homebrew/bin','/usr/local/bin',HOME+'/.local/bin','/usr/bin'];
+  let user='';try{user=await D.os.username()}catch(e){}
+  ENV={PATH:DIRS.join(':')+':/bin:/usr/sbin:/sbin',HOME,USER:user,LANG:'en_US.UTF-8',LC_ALL:'en_US.UTF-8',HOMEBREW_NO_ENV_HINTS:'1',NONINTERACTIVE:'1'};
+  await load();syncSettings();
+  const ok=await findTools();
+  ready=ok;gate(ok?null:'setup');
+  if(ok&&$('#url').value.trim()&&!cur)analyze();
+}
+async function brewInstall(){
+  const log=$('#setupLog');log.textContent='';
+  document.querySelectorAll('#gate button').forEach(b=>b.disabled=true);
+  const r=await run(T.brew,['install','yt-dlp','ffmpeg'],{line:l=>{log.textContent+=l+'\n';log.scrollTop=log.scrollHeight}});
+  const txt=log.textContent;
+  const ok=await findTools();ready=ok;gate(ok?null:'setup');
+  if(!ok){$('#setupLog').textContent=txt+`\nTerminou com código ${r.code}.`}
+}
+
+/* ---------- analyze ---------- */
+const cookieArgs=()=>S.cookies?['--cookies-from-browser',S.cookies]:[];
+async function analyze(){
+  const url=normUrl($('#url').value);
+  $('#err').hidden=true;
+  if(!url){showErr('Cole o endereço completo de um post, começando com https://','Isso não parece um link');return}
+  $('#url').value=url;
+  if(job)return;
+  if(demo)return demoAnalyze(url);
+  if(!ready){$('#gate').scrollIntoView({behavior:'smooth'});return}
+  const my=++tok;
+  if(ana){ana.kill().catch(()=>{})}
+  cur=null;$('#clip').hidden=true;$('#sample').hidden=true;$('#run').hidden=true;
+  blankReel();$('#frames').innerHTML=`<div class="frame blank" style="flex:1 0 100%"><span class="fm" style="font-size:15px">Lendo o post…</span></div>`;
+  const r=await run(T['yt-dlp'],['-J','--no-warnings','--ignore-config','--no-playlist',...cookieArgs(),'--',url],{proc:p=>ana=p});
+  if(my!==tok)return;
+  ana=null;
+  let j=null;try{j=JSON.parse(r.out)}catch(e){}
+  if(!j){blankReel();showErr(r.err||'yt-dlp não respondeu.');return}
+  let entries=null,sel=0,item=j;
+  if(j._type==='playlist'){
+    entries=(j.entries||[]).map((e,i)=>e&&{...e,_pi:i+1}).filter(e=>e&&e.formats&&e.formats.length);
+    if(!entries.length){blankReel();showErr('No video formats found');return}
+    item=entries[0];
+  }
+  cur={url,item,entries,sel,pi:entries?item._pi:0,site:site(url,item),opts:options(item),thumb:''};
+  renderClip();renderReel();
+  loadThumb(my);
+}
+function choose(i){
+  if(!cur?.entries||job)return;
+  cur.sel=i;cur.item=cur.entries[i];cur.pi=cur.item._pi;cur.opts=options(cur.item);cur.thumb='';
+  renderClip();renderReel();loadThumb(tok);
+}
+async function loadThumb(my){
+  const it=cur.item,u=it.thumbnail||(it.thumbnails||[]).slice(-1)[0]?.url;
+  if(!u||!/^https?:/.test(u))return;
+  const dir=`${HOME}/Library/Caches/${APP}`,f=dir+'/thumb';
+  try{
+    await D.fs.mkdir(dir,{recursive:true});
+    const r=await run('/usr/bin/curl',['-sSL','--max-time','12','-o',f,'--',u]);
+    if(r.code!==0||my!==tok||cur?.item!==it)return;
+    const b=await D.fs.readFile(f,'base64');
+    const mime=b.startsWith('iVBOR')?'image/png':b.startsWith('UklGR')?'image/webp':b.startsWith('/9j/')?'image/jpeg':'';
+    if(!mime||cur?.item!==it)return;
+    cur.thumb=`data:${mime};base64,${b}`;renderClip();
+  }catch(e){console.error(e)}
+}
+
+/* ---------- download ---------- */
+const PHASE={Merger:'Juntando vídeo e áudio',ExtractAudio:'Convertendo para MP3',FFmpegExtractAudio:'Convertendo para MP3',FFmpegMerger:'Juntando vídeo e áudio'};
+function paint(){
+  const j=job;
+  $('#pct').textContent=j.pct==null?'…':Math.round(j.pct*100)+'%';
+  $('#ph').textContent=j.phase;
+  $('#sub').textContent=[j.label,j.speed,j.eta].filter(Boolean).join(' · ');
+  $('#meter').classList.toggle('busy',j.pct==null);
+  $('#fill').style.width=(j.pct==null?0:j.pct*100)+'%';
+}
+function startUI(label,kind){
+  $('#err').hidden=true;
+  job={label,kind,pct:0,last:0,n:0,phase:kind==='a'?'Baixando áudio':'Baixando vídeo',speed:'',eta:'',file:'',cancel:false,proc:null};
+  $('#run').hidden=false;$('#acts').innerHTML='<button class="btn ghost" type="button" data-act="cancel">Cancelar</button>';
+  setBusy(true);paint();$('#run').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+async function download(kind,val,label){
+  if(job||!cur)return;
+  if(demo)return demoDownload(kind,label);
+  const dest=expand(S.dest);
+  try{await D.fs.mkdir(dest,{recursive:true})}catch(e){showErr(`Não consegui criar a pasta ${dest}. Escolha outra em Ajustes.`,'Pasta de destino inválida');return}
+  const a=['--ignore-config','--newline','--progress','--no-simulate','--no-mtime','--no-colors','--no-playlist','--ffmpeg-location',T.ffmpeg,'-P',dest,
+    '--progress-template','download:PROG|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s',
+    '--progress-template','postprocess:POST|%(progress.postprocessor)s',
+    '--print','after_move:FILE|%(filepath)s',...cookieArgs()];
+  if(cur.pi)a.push('--playlist-items',String(cur.pi));
+  if(kind==='v'){
+    a.push('-o','%(title).90B [%(id)s] %(height&{}p|video)s.%(ext)s','-f',+val?`bv*[height<=${+val}]+ba/b[height<=${+val}]/b`:'bv*+ba/b','--merge-output-format','mp4');
+    if(S.h264)a.push('-S','res,vcodec:h264,acodec:aac');
+  }else a.push('-o','%(title).90B [%(id)s] audio.%(ext)s','-f','ba/b','-x','--audio-format','mp3','--audio-quality',(+val)+'K');
+  a.push('--',cur.url);
+  const title=cur.item.title||'Sem título',siteName=cur.site;
+  startUI(label,kind);
+  const num=x=>{const n=parseFloat(x);return isFinite(n)?n:null};
+  const r=await run(T['yt-dlp'],a,{noOut:true,proc:p=>job.proc=p,line:l=>{
+    if(l.startsWith('PROG|')){
+      const p=l.split('|'),dl=num(p[1]),tot=num(p[2])||num(p[3]);
+      const pct=dl!=null&&tot?Math.min(1,dl/tot):null;
+      if(pct!=null){if(job.last>0.5&&pct<job.last-0.3){job.n++;if(kind==='v')job.phase='Baixando áudio'}job.last=pct}
+      job.pct=pct;const sp=num(p[4]),et=num(p[5]);
+      job.speed=sp?bytes(sp)+'/s':'';job.eta=et!=null?dur(et)+' restantes':'';
+      if(kind==='v'&&job.n>=1&&pct!=null&&pct>=0.999){job.phase='Juntando vídeo e áudio';job.pct=null;job.speed='';job.eta=''}
+      else if(kind==='a'&&pct!=null&&pct>=0.999){job.phase='Convertendo para MP3';job.pct=null;job.speed='';job.eta=''}
+      paint();
+    }else if(l.startsWith('POST|')){
+      const n=l.slice(5).trim();if(n==='MoveFiles'||n==='NA')return;
+      job.phase=PHASE[n]||'Finalizando';job.pct=null;job.speed='';job.eta='';paint();
+    }else if(l.startsWith('FILE|'))job.file=l.slice(5).trim();
+  }});
+  const j=job;job=null;setBusy(false);
+  if(j.cancel){$('#run').hidden=true;return}
+  if(r.code===0){
+    if(j.file){S.history.unshift({path:j.file,title,label,kind,site:siteName,at:Date.now()});S.history=S.history.slice(0,40);save();syncSettings()}
+    $('#pct').textContent='100%';$('#fill').style.width='100%';$('#meter').classList.remove('busy');
+    $('#ph').textContent='Pronto';$('#sub').textContent=j.file?j.file.split('/').pop():`Salvo em ${S.dest}`;
+    $('#acts').innerHTML=j.file?`<button class="btn k" type="button" data-act="open" data-p="${esc(j.file)}">Abrir</button><button class="btn" type="button" data-act="finder" data-p="${esc(j.file)}">Mostrar no Finder</button>`:`<button class="btn" type="button" data-act="dest">Abrir pasta</button>`;
+    if(!document.hasFocus())D.notification?.show({body:`Pronto: ${title} (${label})`.slice(0,300)}).catch(()=>{});
+  }else{$('#run').hidden=true;showErr(r.err||`yt-dlp terminou com código ${r.code}.`)}
+}
+
+/* ---------- history ---------- */
+async function renderHist(){
+  const L=$('#histList');
+  if(!S.history.length){L.innerHTML='<li class="empty" style="display:block;border:0">Nada baixado ainda. Os últimos 40 arquivos aparecem aqui.</li>';return}
+  L.innerHTML=S.history.map((h,i)=>`<li><span class="tag ${h.kind==='a'?'a':''}">${esc(h.kind==='a'?'MP3':h.label)}</span><span class="t">${esc(h.title)}</span><span class="w">${esc(h.site||'')}${h.site?' · ':''}${esc(h.kind==='a'?h.label:'MP4')} · ${esc(new Date(h.at).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))}</span><span class="b" data-i="${i}"><button class="btn" type="button" data-act="finder" data-p="${esc(h.path)}">Finder</button><button class="btn" type="button" data-act="open" data-p="${esc(h.path)}">Abrir</button></span></li>`).join('');
+  if(demo)return;
+  for(const [i,h] of S.history.entries()){
+    const ok=await D.fs.exists(h.path).catch(()=>true);
+    if(!ok){const b=L.querySelector(`[data-i="${i}"]`);if(b)b.outerHTML='<span class="gone">Arquivo movido ou apagado</span>'}
+  }
+}
+
+/* ---------- demo ---------- */
+const SAMPLE={title:'Cachorro descobre que o aspirador está ligado',uploader:'@bichosdacasa',view_count:1240000,duration:42,
+  formats:[[3840,2160,'vp09',61e6],[2560,1440,'vp09',33e6],[1920,1080,'avc1',14.2e6],[1280,720,'avc1',7.1e6],[854,480,'avc1',3.4e6],[640,360,'avc1',2.1e6]].map(([w,h,v,s])=>({width:w,height:h,vcodec:v,acodec:'none',filesize:s,tbr:s/42/125})).concat([{vcodec:'none',acodec:'mp4a.40.2',filesize:680e3,abr:128}])};
+function demoAnalyze(url){
+  cur={url,item:SAMPLE,entries:null,sel:0,pi:0,site:site(url)||'YouTube',opts:options(SAMPLE),thumb:demoThumb()};
+  if(!/[a-z]/i.test(cur.site))cur.site='YouTube';
+  renderClip();renderReel();$('#sample').hidden=false;
+}
+function demoThumb(){const c=document.createElement('canvas');c.width=480;c.height=270;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,0,270);g.addColorStop(0,'#f6c35b');g.addColorStop(1,'#e07a3a');x.fillStyle=g;x.fillRect(0,0,480,270);x.fillStyle='#7a3f1c';x.fillRect(0,200,480,70);x.fillStyle='#2b2b2b';x.beginPath();x.ellipse(330,190,70,34,0,0,7);x.fill();x.fillStyle='#555';x.fillRect(380,120,10,80);x.fillStyle='#fff';x.beginPath();x.ellipse(170,170,62,46,0,0,7);x.fill();x.beginPath();x.ellipse(130,128,36,32,0,0,7);x.fill();x.fillStyle='#b98757';x.beginPath();x.ellipse(108,108,14,22,-.5,0,7);x.fill();x.fillStyle='#111';x.beginPath();x.arc(124,124,5,0,7);x.arc(146,122,5,0,7);x.fill();return c.toDataURL('image/jpeg',.8)}
+function demoDownload(kind,label){
+  startUI(label,kind);let p=0;
+  const steps=kind==='a'?['Baixando áudio','Convertendo para MP3']:['Baixando vídeo','Baixando áudio','Juntando vídeo e áudio'];let s=0;
+  const t=setInterval(()=>{
+    if(!job||job.cancel){clearInterval(t);return}
+    p+=0.07;job.pct=Math.min(1,p);job.speed='4,8 MB/s';job.eta=dur((1-p)*6)+' restantes';
+    if(p>=1){s++;p=0;if(s>=steps.length-(kind==='a'?1:1)){job.phase=steps[steps.length-1];job.pct=null;job.speed='';job.eta='';paint();clearInterval(t);
+      setTimeout(()=>{if(!job)return;job=null;setBusy(false);$('#ph').textContent='Pronto (simulação)';$('#pct').textContent='100%';$('#meter').classList.remove('busy');$('#fill').style.width='100%';$('#sub').textContent='Nada foi salvo: isto é a prévia.';$('#acts').innerHTML=''},1100);return}
+      job.phase=steps[s]}
+    paint();
+  },120);
+}
+
+/* ---------- sheets ---------- */
+function sheet(id){
+  ['hist','set'].forEach(s=>$('#'+s).classList.toggle('on',s===id));
+  $('#scrim').classList.toggle('on',!!id);
+  if(id==='hist')renderHist();
+  if(id==='set'){renderTools();$('#setDemo').hidden=!demo}
+}
+
+/* ---------- events ---------- */
+$('#go').addEventListener('submit',e=>{e.preventDefault();analyze()});
+$('#openHist').onclick=()=>sheet('hist');
+$('#openSet').onclick=()=>sheet('set');
+$('#scrim').onclick=()=>sheet(null);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')sheet(null)});
+$('#clearHist').onclick=()=>{S.history=[];save();syncSettings();renderHist()};
+$('#dest').addEventListener('change',e=>{S.dest=e.target.value.trim()||'~/Downloads/Prise';e.target.value=S.dest;save()});
+$('#cookies').addEventListener('change',e=>{S.cookies=e.target.value;save()});
+$('#h264').addEventListener('change',e=>{S.h264=e.target.checked;save();if(cur&&!job){cur.opts=options(cur.item);renderReel()}});
+$('#openDest').onclick=async()=>{if(demo)return;const d=expand(S.dest);await D.fs.mkdir(d,{recursive:true}).catch(()=>{});D.shell.openPath(d).catch(e=>showErr(e.message,'Não consegui abrir a pasta'))};
+$('#recheck2').onclick=async()=>{if(demo)return;const ok=await findTools();ready=ok;gate(ok?null:'setup')};
+$('#upd').onclick=async()=>{
+  if(demo||!T['yt-dlp'])return;
+  const b=$('#upd'),log=$('#updLog');b.disabled=true;log.textContent='';
+  const viaBrew=T.brew&&/homebrew|usr\/local/i.test(T['yt-dlp']);
+  const r=await run(viaBrew?T.brew:T['yt-dlp'],viaBrew?['upgrade','yt-dlp']:['-U'],{line:l=>{log.textContent+=l+'\n';log.scrollTop=log.scrollHeight}});
+  log.textContent+=r.code===0?'\nPronto.':`\nTerminou com código ${r.code}.`;
+  await findTools();b.disabled=false;
+};
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pi!=null)return choose(+b.dataset.pi);
+  if(b.dataset.k)return download(b.dataset.k,b.dataset.v,b.dataset.l);
+  const a=b.dataset.act;if(!a)return;
+  if(a==='cancel'&&job){job.cancel=true;job.proc?.kill().catch(()=>{});if(demo){job=null;setBusy(false);$('#run').hidden=true}}
+  else if(a==='set')sheet('set');
+  else if(a==='upd'){sheet('set');$('#upd').click()}
+  else if(a==='perm'){try{const r=await D.permissions.request(['full-access','notifications']);r['full-access']==='granted'?boot():checkPerm()}catch(err){checkPerm()}}
+  else if(a==='manage'){try{await D.permissions.manage()}catch(err){}checkPerm()}
+  else if(a==='recheck'){(await D.permissions.state('full-access').catch(()=>''))==='granted'?boot():checkPerm()}
+  else if(a==='copy'){navigator.clipboard.writeText(BREW_CMD).then(()=>{b.textContent='Copiado'},()=>{b.textContent='Selecione e copie'})}
+  else if(a==='brew')brewInstall();
+  else if(a==='dest')$('#openDest').click();
+  else if((a==='open'||a==='finder')&&!demo){
+    const p=b.dataset.p;
+    if(!(await D.fs.exists(p).catch(()=>false))){b.closest('.b')?b.closest('.b').outerHTML='<span class="gone">Arquivo movido ou apagado</span>':showErr('O arquivo não está mais nesse lugar.','Arquivo movido ou apagado');return}
+    (a==='open'?D.shell.openPath(p):D.shell.showItemInFolder(p)).catch(err=>showErr(err.message,'Não consegui abrir'));
+  }
+});
+document.addEventListener('paste',e=>{
+  const t=e.target,txt=(e.clipboardData?.getData('text')||'').trim();
+  if(t!==$('#url')&&t.closest?.('input,textarea,select'))return;
+  const u=normUrl(txt);if(!u)return;
+  e.preventDefault();$('#url').value=u;sheet(null);analyze();
+});
+document.addEventListener('dragover',e=>{e.preventDefault()});
+document.addEventListener('drop',e=>{
+  e.preventDefault();
+  const u=normUrl((e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text/plain')||'').split('\n').find(l=>l&&!l.startsWith('#')));
+  if(u){$('#url').value=u;analyze()}
+});
+
+/* ---------- icon ---------- */
+function drawIcon(){
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  const rr=(X,Y,W,H,R)=>{x.beginPath();x.roundRect(X,Y,W,H,R)};
+  const g=x.createLinearGradient(0,16,0,240);g.addColorStop(0,'#2b47ec');g.addColorStop(1,'#1529b3');
+  rr(16,16,224,224,52);x.fillStyle=g;x.fill();
+  x.save();x.translate(128,128);x.rotate(-0.16);
+  rr(-62,-112,124,224,10);x.fillStyle='#000';x.fill();
+  x.fillStyle='#1d36d6';for(let i=0;i<8;i++){const y=-104+i*28;rr(-54,y,13,16,4);x.fill();rr(41,y,13,16,4);x.fill()}
+  x.fillStyle='#ffffff26';rr(-34,-106,68,60,6);x.fill();rr(-34,46,68,60,6);x.fill();
+  x.fillStyle='#ffd23a';rr(-34,-36,68,72,6);x.fill();
+  x.fillStyle='#000';x.beginPath();x.moveTo(-15,-14);x.lineTo(15,-14);x.lineTo(15,2);x.lineTo(24,2);x.lineTo(0,26);x.lineTo(-24,2);x.lineTo(-15,2);x.closePath();x.fill();
+  x.restore();
+  return c.toDataURL('image/png');
+}
+
+/* ---------- start ---------- */
+(async()=>{
+  blankReel();syncSettings();
+  try{D=window.claude?.use?await window.claude.use('desktop'):null}catch(e){D=null}
+  if(!D?.fs){
+    demo=true;$('#demo').hidden=false;
+    $('#url').value='https://youtu.be/exemplo42';demoAnalyze($('#url').value);
+    S.history=[{path:'',title:'Gato pula na mesa e derruba tudo',label:'720p',kind:'v',site:'X',at:Date.now()-36e5},{path:'',title:'Áudio do meme do pato',label:'MP3 192',kind:'a',site:'TikTok',at:Date.now()-864e5}];syncSettings();
+    let st='unavailable';try{st=await D?.install?.state()}catch(e){}
+    const btn=$('#install');
+    const offer=s=>{
+      if(s==='available'||(s==='installed'&&D.install.open)){btn.hidden=false;btn.textContent=s==='installed'?'Abrir o app':'Instalar como app';btn.onclick=()=>D.install[s==='installed'?'open':'request']().then(r=>{if(r==='installed')offer('installed')},console.error)}
+      else{btn.hidden=true;$('#demoText').textContent='Prévia com dados de exemplo. O Prise funciona como app instalado pelo Claude para Mac.'}
+    };
+    offer(st);
+    return;
+  }
+  demo=false;document.documentElement.classList.add('app');
+  D.app.dock.setIcon(drawIcon()).catch(console.error);
+  D.window.setOptions(WIN).catch(console.error);
+  D.Menu.setApplicationMenu([{role:'editMenu'},{label:'Ir',submenu:[{label:'Colar link',accelerator:'CmdOrCtrl+L',click:()=>{sheet(null);$('#url').focus();$('#url').select()}},{label:'Baixados',accelerator:'CmdOrCtrl+Shift+B',click:()=>sheet('hist')},{label:'Ajustes do Prise',accelerator:'CmdOrCtrl+Shift+A',click:()=>sheet('set')}]},{role:'windowMenu'}]).catch(console.error);
+  checkPerm();
+})();
+}
+</script>
+</body>
+</html>
