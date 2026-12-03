@@ -11,7 +11,7 @@
 <style>
 /* VOICE  everyday tool, calm and quick, made by a careful studio
    IDEA   a cutting-room bench: leader tape, a strip of 35mm film, the optical soundtrack on its edge
-   PICTURE the film strip: each frame is one MP4 resolution, the soundtrack lane holds the MP3 options
+   PICTURE the film strip: each frame is one MP4 resolution, the soundtrack lane holds the MP3 options, the loop lane cuts GIFs
    COLOUR cobalt leader band, film black, lit-frame white, cut-mark yellow; night = same bench in a dark room
    TYPE   Big Shoulders Display (edge-print numerals) + Instrument Sans
    LAYOUT band (title bar + link) on top, clip card, film strip full width, progress under it; sheets slide from the right */
@@ -97,6 +97,12 @@ pre.log:empty{display:none}
 .snd:hover:not(:disabled) .z{color:#0b0d17}
 .snd:disabled{opacity:.55;cursor:default}
 .strip .sp:last-child{margin-top:10px}
+.gif{background:#0d1a52}
+.gif svg{color:#ffffff22}
+.trim{display:flex;align-items:center;gap:6px;font:500 13.5px/1 "Instrument Sans",sans-serif;color:#fffb;letter-spacing:0}
+.trim input{width:60px;height:28px;border:0;border-radius:4px;background:#ffffff1c;color:#fff;font:600 14px/1 "Instrument Sans",sans-serif;text-align:center;font-variant-numeric:tabular-nums}
+.trim input:focus{outline:2px solid var(--cut);outline-offset:0}
+.trim input:disabled{opacity:.5}
 .run{margin-top:22px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center}
 .run .pct{font:800 54px/1 "Big Shoulders Display",sans-serif;min-width:2.6ch;font-variant-numeric:tabular-nums}
 .run .ph{font-weight:600;font-size:17px}
@@ -181,6 +187,8 @@ pre.log:empty{display:none}
     <div class="frames" id="frames"></div>
     <div class="edge" style="margin-top:14px"><span>Áudio MP3</span><span id="edgeA"></span></div>
     <div class="track" id="track"></div>
+    <div class="edge" style="margin-top:14px;align-items:center"><span>GIF</span><span class="trim" id="trim"><label for="gs">Trecho de</label><input id="gs" type="text" inputmode="decimal" value="0:00" aria-label="Início do trecho"><label for="ge">até</label><input id="ge" type="text" inputmode="decimal" value="0:10" aria-label="Fim do trecho"></span></div>
+    <div class="track" id="gifs"></div>
     <div class="sp"></div>
   </section>
   <section class="run" id="run" hidden aria-live="polite">
@@ -230,6 +238,9 @@ const SITES=[[/youtube\.com|youtu\.be/,'YouTube'],[/(^|\.)x\.com|twitter\.com/,'
 const site=(u,it)=>{let h='';try{h=new URL(u).hostname}catch(e){}for(const[r,n]of SITES)if(r.test(h))return n;return it?.extractor_key||h.replace(/^www\./,'')};
 const codec=v=>{v=(v||'').toLowerCase();if(/^(avc|h264)/.test(v))return 'H.264';if(/^(vp0?9)/.test(v))return 'VP9';if(/^av01/.test(v))return 'AV1';if(/^(hvc|hev|h265|hevc)/.test(v))return 'HEVC';return v?v.split('.')[0].toUpperCase():''};
 const normUrl=t=>{t=(t||'').trim();if(!t||/\s/.test(t))return '';if(!/^https?:\/\//i.test(t)){if(/^[\w-]+(\.[\w-]+)+\//.test(t))t='https://'+t;else return ''}return t};
+const secs=t=>{t=String(t??'').trim().replace(',','.');if(!t)return null;const p=t.split(':').map(Number);if(p.length>3||p.some(x=>!isFinite(x)||x<0))return null;return p.reduce((a,x)=>a*60+x,0)};
+const clock=s=>{const m=Math.floor(s/60),r=s-m*60;return `${m}:${(r<10?'0':'')+(+r.toFixed(1))}`};
+const clean=s=>String(s||'').replace(/[\/\\:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,90)||'video';
 const expand=p=>{p=(p||'').trim()||'~/Downloads/Prise';if(p==='~')return HOME;if(p.startsWith('~/'))return HOME+p.slice(1);if(!p.startsWith('/'))return HOME+'/'+p;return p};
 
 /* ---------- options from yt-dlp JSON ---------- */
@@ -263,6 +274,7 @@ function blankReel(){
   $('#frames').className='frames';$('#track').className='track';
   $('#frames').innerHTML=['4K','1080p','720p','480p','360p'].map(l=>`<div class="frame blank" aria-hidden="true"><span class="res">${l.replace('p','<small>p</small>')}</span><span class="fm">Cole um link</span></div>`).join('');
   $('#track').innerHTML=[320,192,128].map((k,i)=>`<div class="snd" aria-hidden="true" style="opacity:.45">${wave(i+1)}<span class="k">${k}<small>kbps</small></span></div>`).join('');
+  $('#gifs').innerHTML=[640,480,320].map((w,i)=>`<div class="snd gif" aria-hidden="true" style="opacity:.45">${loops(i)}<span class="k">${w}<small>px</small></span></div>`).join('');
   $('#edgeV').textContent='';$('#edgeA').textContent='';
 }
 function renderClip(){
@@ -275,7 +287,7 @@ function renderClip(){
 }
 function renderReel(){
   const o=cur.opts,busy=!!job;
-  $('#frames').className='frames';$('#track').className='track';
+  $('#frames').className='frames';$('#track').className='track';$('#gifs').className='track';
   void $('#frames').offsetWidth;
   $('#frames').innerHTML=o.v.length?o.v.map((f,i)=>{
     const big=f.label==='4K'||f.label==='2K'?`${f.label}`:f.label==='Melhor'?'Melhor':`${f.dim}<small>p</small>`;
@@ -283,12 +295,37 @@ function renderReel(){
     return `<button class="frame" type="button" style="--i:${i}" data-k="v" data-v="${f.h}" data-l="${esc(f.label)}" ${busy?'disabled':''}><span class="res">${big}</span><span class="fm"><strong>${f.size?'≈ '+bytes(f.size):'Tamanho ?'}</strong>${sub}${esc(f.codec)}</span>${f.h264?'':'<span class="warn">Sem H.264</span>'}</button>`}).join('')
     :`<div class="frame blank"><span class="fm">Sem vídeo neste post. Só o áudio está disponível.</span></div>`;
   $('#track').innerHTML=o.a.map((a,i)=>`<button class="snd" type="button" style="--i:${i+o.v.length}" data-k="a" data-v="${a.k}" data-l="MP3 ${a.k}" ${busy?'disabled':''}>${wave(i+3)}<span class="k">${a.k}<small>kbps</small></span><span class="z">${a.size?'≈ '+bytes(a.size):''}</span></button>`).join('');
-  $('#frames').classList.add('roll');$('#track').classList.add('roll');
+  renderGifs();
+  $('#frames').classList.add('roll');$('#track').classList.add('roll');$('#gifs').classList.add('roll');
   const nh=o.v.filter(f=>!f.h264).length;
   $('#edgeV').textContent=nh?(S.h264?'Sem H.264 pode não abrir no QuickTime ou WhatsApp':'Sem H.264 pode não abrir no QuickTime ou WhatsApp'):'';
   $('#edgeA').textContent=cur.item.duration?dur(cur.item.duration):'';
 }
-function setBusy(b){document.querySelectorAll('#reel button').forEach(x=>x.disabled=b)}
+/* ---------- GIF ---------- */
+const GIF={640:{fps:15,src:720},480:{fps:15,src:720},320:{fps:12,src:480}};
+const GIF_BPP=0.3; // bytes per pixel per frame: 0.30–0.38 measured on an 8 s YouTube clip
+function loops(seed){let p='';for(let i=0;i<9;i++){const x=4+i*11.2,y=seed%2?28:34;p+=`<rect x="${x}%" y="${y}%" width="8.6%" height="${100-2*y}%" rx="2"/>`}return `<svg aria-hidden="true" fill="currentColor">${p}</svg>`}
+function trimRange(){
+  const d=cur?.item?.duration||0;let a=secs($('#gs').value),b=secs($('#ge').value);
+  if(a==null)return{err:'Use minutos e segundos no início do trecho, como 0:05.'};
+  if(b==null)return{err:'Use minutos e segundos no fim do trecho, como 0:12.'};
+  if(d&&a>=d)return{err:`O vídeo tem ${dur(d)}. Comece o trecho antes disso.`};
+  if(d&&b>d)b=d;
+  if(b<=a)return{err:'O fim do trecho precisa vir depois do início.'};
+  if(b-a>60)return{err:'GIF fica pesado demais acima de 60 segundos. Escolha um trecho menor.'};
+  return{a,b};
+}
+function gifAspect(){const it=cur?.item||{},v=(it.formats||[]).filter(f=>f.width&&f.height).sort((x,y)=>y.height-x.height)[0];const w=it.width||v?.width,h=it.height||v?.height;return w&&h?Math.min(w,h)/Math.max(w,h):9/16}
+function renderGifs(){
+  const busy=!!job,r=cur?trimRange():{},len=r.err?0:(r.b-r.a);
+  $('#gifs').innerHTML=Object.keys(GIF).map(Number).sort((x,y)=>y-x).map((w,i)=>{
+    const g=GIF[w],est=len?w*w*gifAspect()*g.fps*len*GIF_BPP:0;
+    return `<button class="snd gif" type="button" style="--i:${i+8}" data-k="g" data-v="${w}" data-l="GIF ${w}" ${busy||!cur?'disabled':''}>${loops(i)}<span class="k">${w}<small>px</small></span><span class="z">${g.fps} fps${est?' · ≈ '+bytes(est):''}</span></button>`}).join('');
+}
+function resetTrim(){const d=cur?.item?.duration||0;$('#gs').value='0:00';$('#ge').value=clock(d&&d<=20?d:Math.min(d||10,10))}
+['gs','ge'].forEach(id=>$('#'+id).addEventListener('input',()=>{if(cur&&!job)renderGifs()}));
+
+function setBusy(b){document.querySelectorAll('#reel button,#trim input').forEach(x=>x.disabled=b)}
 
 /* ---------- errors ---------- */
 function explain(e){
@@ -357,7 +394,7 @@ function gate(kind){
   else if(kind==='setup'){
     const li=(ok,n,d)=>`<li><span class="dot ${ok?'ok':''}"></span><span><strong>${n}</strong> <small>${ok?esc(d):'não encontrado'}</small></span></li>`;
     const need=!T['yt-dlp']||!T.ffmpeg;
-    g.innerHTML=`<h2>Preparar o Mac</h2><p>O Prise usa duas ferramentas livres que rodam no seu Mac: o yt-dlp (baixa) e o ffmpeg (junta vídeo e áudio, converte para MP3). Elas são instaladas pelo Homebrew.</p>
+    g.innerHTML=`<h2>Preparar o Mac</h2><p>O Prise usa duas ferramentas livres que rodam no seu Mac: o yt-dlp (baixa) e o ffmpeg (junta vídeo e áudio, converte para MP3 e gera GIFs). Elas são instaladas pelo Homebrew.</p>
     <ul class="checks">${li(T.brew,'Homebrew',T.brew)}${li(T['yt-dlp'],'yt-dlp',T['yt-dlp'])}${li(T.ffmpeg,'ffmpeg',T.ffmpeg)}</ul>
     ${!T.brew?`<p style="margin-bottom:8px;color:var(--ink)">Abra o Terminal, cole este comando e siga as instruções. Depois volte e clique em Verificar de novo.</p><div class="cmd"><code>${esc(BREW_CMD)}</code><button class="btn" type="button" data-act="copy">Copiar</button></div>`:''}
     <div class="row">${T.brew&&need?'<button class="btn y" type="button" data-act="brew">Instalar yt-dlp e ffmpeg</button>':''}<button class="btn ghost" type="button" data-act="recheck">Verificar de novo</button></div><pre class="log" id="setupLog"></pre>`;
@@ -413,13 +450,13 @@ async function analyze(){
     item=entries[0];
   }
   cur={url,item,entries,sel,pi:entries?item._pi:0,site:site(url,item),opts:options(item),thumb:''};
-  renderClip();renderReel();
+  resetTrim();renderClip();renderReel();
   loadThumb(my);
 }
 function choose(i){
   if(!cur?.entries||job)return;
   cur.sel=i;cur.item=cur.entries[i];cur.pi=cur.item._pi;cur.opts=options(cur.item);cur.thumb='';
-  renderClip();renderReel();loadThumb(tok);
+  resetTrim();renderClip();renderReel();loadThumb(tok);
 }
 async function loadThumb(my){
   const it=cur.item,u=it.thumbnail||(it.thumbnails||[]).slice(-1)[0]?.url;
@@ -487,20 +524,60 @@ async function download(kind,val,label){
   }});
   const j=job;job=null;setBusy(false);
   if(j.cancel){$('#run').hidden=true;return}
-  if(r.code===0){
-    if(j.file){S.history.unshift({path:j.file,title,label,kind,site:siteName,at:Date.now()});S.history=S.history.slice(0,40);save();syncSettings()}
-    $('#pct').textContent='100%';$('#fill').style.width='100%';$('#meter').classList.remove('busy');
-    $('#ph').textContent='Pronto';$('#sub').textContent=j.file?j.file.split('/').pop():`Salvo em ${S.dest}`;
-    $('#acts').innerHTML=j.file?`<button class="btn k" type="button" data-act="open" data-p="${esc(j.file)}">Abrir</button><button class="btn" type="button" data-act="finder" data-p="${esc(j.file)}">Mostrar no Finder</button>`:`<button class="btn" type="button" data-act="dest">Abrir pasta</button>`;
-    if(!document.hasFocus())D.notification?.show({body:`Pronto: ${title} (${label})`.slice(0,300)}).catch(()=>{});
-  }else{$('#run').hidden=true;showErr(r.err||`yt-dlp terminou com código ${r.code}.`)}
+  if(r.code===0)finish(j.file,title,label,kind,siteName);
+  else{$('#run').hidden=true;showErr(r.err||`yt-dlp terminou com código ${r.code}.`)}
+}
+function finish(file,title,label,kind,siteName){
+  if(file){S.history.unshift({path:file,title,label,kind,site:siteName,at:Date.now()});S.history=S.history.slice(0,40);save();syncSettings()}
+  $('#pct').textContent='100%';$('#fill').style.width='100%';$('#meter').classList.remove('busy');
+  $('#ph').textContent='Pronto';$('#sub').textContent=file?file.split('/').pop():`Salvo em ${S.dest}`;
+  $('#acts').innerHTML=file?`<button class="btn k" type="button" data-act="open" data-p="${esc(file)}">Abrir</button><button class="btn" type="button" data-act="finder" data-p="${esc(file)}">Mostrar no Finder</button>`:`<button class="btn" type="button" data-act="dest">Abrir pasta</button>`;
+  if(!document.hasFocus())D.notification?.show({body:`Pronto: ${title} (${label})`.slice(0,300)}).catch(()=>{});
+}
+
+/* GIF: fetch a small video-only copy into Caches (reused for further GIFs of the same post), then ffmpeg with a two-step palette */
+let gifSrc=null;
+async function makeGif(w,label){
+  if(job||!cur)return;
+  const t=trimRange();if(t.err){showErr(t.err,'Trecho inválido');return}
+  if(demo)return demoDownload('g',label);
+  const dest=expand(S.dest),cache=`${HOME}/Library/Caches/${APP}`,g=GIF[w];
+  try{await D.fs.mkdir(dest,{recursive:true});await D.fs.mkdir(cache,{recursive:true})}catch(e){showErr(`Não consegui criar a pasta ${dest}. Escolha outra em Ajustes.`,'Pasta de destino inválida');return}
+  const it=cur.item,title=it.title||'Sem título',siteName=cur.site,key=`${cur.url}|${cur.pi}|${g.src}`;
+  startUI(label,'g');
+  let src=gifSrc?.key===key&&await D.fs.exists(gifSrc.path).catch(()=>false)?gifSrc.path:'';
+  if(!src){
+    if(gifSrc?.path)run('/bin/rm',['-f','--',gifSrc.path]);gifSrc=null;
+    const a=['--ignore-config','--newline','--progress','--no-simulate','--no-mtime','--no-colors','--no-playlist','--force-overwrites','--ffmpeg-location',T.ffmpeg,'-P',cache,
+      '--progress-template','download:PROG|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s',
+      '--print','after_move:FILE|%(filepath)s',...cookieArgs(),'-o','gif-source.%(ext)s','-f','bv*/b','-S',`res:${g.src}`];
+    if(cur.pi)a.push('--playlist-items',String(cur.pi));
+    a.push('--',cur.url);
+    let file='';const num=x=>{const n=parseFloat(x);return isFinite(n)?n:null};
+    const r=await run(T['yt-dlp'],a,{noOut:true,proc:p=>job.proc=p,line:l=>{
+      if(l.startsWith('PROG|')){const p=l.split('|'),dl=num(p[1]),tot=num(p[2])||num(p[3]),sp=num(p[4]),et=num(p[5]);
+        job.pct=dl!=null&&tot?Math.min(1,dl/tot):null;job.speed=sp?bytes(sp)+'/s':'';job.eta=et!=null?dur(et)+' restantes':'';paint()}
+      else if(l.startsWith('FILE|'))file=l.slice(5).trim();
+    }});
+    if(job.cancel){job=null;setBusy(false);$('#run').hidden=true;return}
+    if(r.code!==0||!file){job=null;setBusy(false);$('#run').hidden=true;showErr(r.err||`yt-dlp terminou com código ${r.code}.`);return}
+    src=file;gifSrc={key,path:file};
+  }
+  job.phase='Gerando GIF';job.pct=null;job.speed='';job.eta=`${clock(t.a)} a ${clock(t.b)}`;paint();
+  const out=`${dest}/${clean(title)} [${clean(it.id)}] gif ${w}px ${+t.a.toFixed(1)}-${+t.b.toFixed(1)}s.gif`;
+  const vf=`fps=${g.fps},scale='if(gte(iw,ih),${w},-1)':'if(gte(iw,ih),-1,${w})':flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`;
+  const r=await run(T.ffmpeg,['-hide_banner','-nostdin','-y','-ss',String(t.a),'-t',String(t.b-t.a),'-i',src,'-vf',vf,'-loop','0',out],{noOut:true,proc:p=>job.proc=p});
+  const j=job;job=null;setBusy(false);
+  if(j.cancel){run('/bin/rm',['-f','--',out]);$('#run').hidden=true;return}
+  if(r.code!==0){$('#run').hidden=true;showErr(r.err.trim().split('\n').slice(-3).join(' ')||`ffmpeg terminou com código ${r.code}.`,'Não consegui gerar o GIF');return}
+  finish(out,title,label,'g',siteName);
 }
 
 /* ---------- history ---------- */
 async function renderHist(){
   const L=$('#histList');
   if(!S.history.length){L.innerHTML='<li class="empty" style="display:block;border:0">Nada baixado ainda. Os últimos 40 arquivos aparecem aqui.</li>';return}
-  L.innerHTML=S.history.map((h,i)=>`<li><span class="tag ${h.kind==='a'?'a':''}">${esc(h.kind==='a'?'MP3':h.label)}</span><span class="t">${esc(h.title)}</span><span class="w">${esc(h.site||'')}${h.site?' · ':''}${esc(h.kind==='a'?h.label:'MP4')} · ${esc(new Date(h.at).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))}</span><span class="b" data-i="${i}"><button class="btn" type="button" data-act="finder" data-p="${esc(h.path)}">Finder</button><button class="btn" type="button" data-act="open" data-p="${esc(h.path)}">Abrir</button></span></li>`).join('');
+  L.innerHTML=S.history.map((h,i)=>`<li><span class="tag ${h.kind==='a'?'a':''}">${esc(h.kind==='a'?'MP3':h.kind==='g'?'GIF':h.label)}</span><span class="t">${esc(h.title)}</span><span class="w">${esc(h.site||'')}${h.site?' · ':''}${esc(h.kind==='a'?h.label:h.kind==='g'?h.label.replace('GIF ','')+' px':'MP4')} · ${esc(new Date(h.at).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))}</span><span class="b" data-i="${i}"><button class="btn" type="button" data-act="finder" data-p="${esc(h.path)}">Finder</button><button class="btn" type="button" data-act="open" data-p="${esc(h.path)}">Abrir</button></span></li>`).join('');
   if(demo)return;
   for(const [i,h] of S.history.entries()){
     const ok=await D.fs.exists(h.path).catch(()=>true);
@@ -514,12 +591,12 @@ const SAMPLE={title:'Cachorro descobre que o aspirador está ligado',uploader:'@
 function demoAnalyze(url){
   cur={url,item:SAMPLE,entries:null,sel:0,pi:0,site:site(url)||'YouTube',opts:options(SAMPLE),thumb:demoThumb()};
   if(!/[a-z]/i.test(cur.site))cur.site='YouTube';
-  renderClip();renderReel();$('#sample').hidden=false;
+  resetTrim();renderClip();renderReel();$('#sample').hidden=false;
 }
 function demoThumb(){const c=document.createElement('canvas');c.width=480;c.height=270;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,0,270);g.addColorStop(0,'#f6c35b');g.addColorStop(1,'#e07a3a');x.fillStyle=g;x.fillRect(0,0,480,270);x.fillStyle='#7a3f1c';x.fillRect(0,200,480,70);x.fillStyle='#2b2b2b';x.beginPath();x.ellipse(330,190,70,34,0,0,7);x.fill();x.fillStyle='#555';x.fillRect(380,120,10,80);x.fillStyle='#fff';x.beginPath();x.ellipse(170,170,62,46,0,0,7);x.fill();x.beginPath();x.ellipse(130,128,36,32,0,0,7);x.fill();x.fillStyle='#b98757';x.beginPath();x.ellipse(108,108,14,22,-.5,0,7);x.fill();x.fillStyle='#111';x.beginPath();x.arc(124,124,5,0,7);x.arc(146,122,5,0,7);x.fill();return c.toDataURL('image/jpeg',.8)}
 function demoDownload(kind,label){
   startUI(label,kind);let p=0;
-  const steps=kind==='a'?['Baixando áudio','Convertendo para MP3']:['Baixando vídeo','Baixando áudio','Juntando vídeo e áudio'];let s=0;
+  const steps=kind==='a'?['Baixando áudio','Convertendo para MP3']:kind==='g'?['Baixando vídeo','Gerando GIF']:['Baixando vídeo','Baixando áudio','Juntando vídeo e áudio'];let s=0;
   const t=setInterval(()=>{
     if(!job||job.cancel){clearInterval(t);return}
     p+=0.07;job.pct=Math.min(1,p);job.speed='4,8 MB/s';job.eta=dur((1-p)*6)+' restantes';
@@ -561,6 +638,7 @@ $('#upd').onclick=async()=>{
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.pi!=null)return choose(+b.dataset.pi);
+  if(b.dataset.k==='g')return makeGif(+b.dataset.v,b.dataset.l);
   if(b.dataset.k)return download(b.dataset.k,b.dataset.v,b.dataset.l);
   const a=b.dataset.act;if(!a)return;
   if(a==='cancel'&&job){job.cancel=true;job.proc?.kill().catch(()=>{});if(demo){job=null;setBusy(false);$('#run').hidden=true}}

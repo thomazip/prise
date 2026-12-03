@@ -2,10 +2,11 @@
 
 > *Prise* (francês): "tomada", como em *prise de vue*, a filmagem. Também quer dizer "captura".
 
-App pessoal de Mac para baixar vídeos e áudios de posts de qualquer rede social. Você cola o link e o Prise mostra **só as resoluções que aquele vídeo realmente tem**. Um clique baixa em MP4 ou extrai o áudio em MP3.
+App pessoal de Mac para baixar vídeos e áudios de posts de qualquer rede social. Você cola o link e o Prise mostra **só as resoluções que aquele vídeo realmente tem**. Um clique baixa em MP4, extrai o áudio em MP3 ou corta um trecho em GIF.
 
 - **Vídeo MP4**: 4K, 2K, 1080p, 720p, 480p, 360p… com tamanho estimado e codec (H.264, VP9, AV1, HEVC)
 - **Áudio MP3**: 320, 192 ou 128 kbps
+- **GIF**: escolha um trecho (até 60 s) e gere um GIF em loop de 640, 480 ou 320 px
 - Funciona com YouTube, X/Twitter, Instagram, TikTok, Facebook, Reddit, Vimeo, Threads, Bluesky, Kwai, Pinterest, Twitch e [mais de mil sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)
 
 Feito para uso pessoal (memes, principalmente). Custo zero, sem servidor, tudo open source e **tudo roda no seu Mac**: nenhum link ou arquivo passa por serviço de terceiros.
@@ -17,14 +18,14 @@ Feito para uso pessoal (memes, principalmente). Custo zero, sem servidor, tudo o
 O Prise é um único `index.html` (HTML, CSS e JavaScript, sem dependências) publicado como **Artifact do Claude** com a capacidade `desktop`. No Claude para Mac ele vira um app de verdade, com janela, ícone no Dock e menu. O trabalho pesado fica com duas ferramentas livres que rodam localmente:
 
 - **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** lê o post, lista os formatos e baixa.
-- **[ffmpeg](https://ffmpeg.org)** junta vídeo e áudio num MP4 e converte áudio para MP3.
+- **[ffmpeg](https://ffmpeg.org)** junta vídeo e áudio num MP4, converte áudio para MP3 e gera os GIFs.
 
 ```mermaid
 flowchart LR
     A[Você cola o link<br/>⌘V, arrastar ou campo] --> B[Prise<br/>index.html no app do Claude]
     B -- "yt-dlp -J" --> C[yt-dlp<br/>no seu Mac]
     C -- JSON com formatos --> B
-    B --> D[Tira de filme<br/>MP4 por resolução + MP3]
+    B --> D[Tira de filme<br/>MP4 por resolução + MP3 + GIF]
     D -- clique --> E[yt-dlp baixa]
     E --> F[ffmpeg junta / converte]
     F --> G[~/Downloads/Prise]
@@ -58,7 +59,8 @@ O app chama os programas direto (`childProcess.spawn`, **sem shell**). O link va
 3. Aparece o cartão do vídeo (miniatura, rede, título, autor, visualizações e duração) e a **tira de filme**:
    - cada **fotograma** é uma resolução de MP4, com tamanho e codec. Os marcados **Sem H.264** podem não abrir no QuickTime ou no WhatsApp.
    - a **trilha sonora** embaixo tem as opções de MP3.
-4. Um clique baixa. A barra mostra a fase (baixando vídeo, baixando áudio, juntando, convertendo), %, velocidade e tempo restante, com **Cancelar**.
+   - a faixa **GIF** tem o **trecho** (de / até, em minutos:segundos, como `0:05`) e três tamanhos. O tamanho estimado muda conforme o trecho.
+4. Um clique baixa. A barra mostra a fase (baixando vídeo, baixando áudio, juntando, convertendo, gerando GIF), %, velocidade e tempo restante, com **Cancelar**.
 5. No fim: **Abrir** ou **Mostrar no Finder**. Se a janela estiver em segundo plano, chega uma notificação "Pronto".
 
 Posts com vários vídeos (X, Instagram) mostram os botões **Vídeo 1, Vídeo 2…** para escolher qual baixar.
@@ -108,6 +110,25 @@ Vídeo MP4 até a altura `H`:
 -- <link>
 ```
 
+GIF (duas etapas). Primeiro uma cópia só de vídeo, pequena, vai para o cache; ela é reaproveitada se você gerar outro GIF do mesmo post:
+```bash
+yt-dlp <argumentos comuns sem postprocess> --force-overwrites -P ~/Library/Caches/Prise \
+  -o "gif-source.%(ext)s" -f "bv*/b" -S "res:720" -- <link>      # res:480 para o GIF de 320 px
+```
+Depois o ffmpeg corta o trecho e gera o GIF com paleta própria (cores muito melhores que a paleta padrão):
+```bash
+ffmpeg -hide_banner -nostdin -y -ss <início> -t <duração> -i <cópia> \
+  -vf "fps=15,scale='if(gte(iw,ih),480,-1)':'if(gte(iw,ih),-1,480)':flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+  -loop 0 "<pasta destino>/<título> [<id>] gif 480px 0-8s.gif"
+```
+| Opção | Lado maior | Quadros por segundo |
+|---|---|---|
+| 640 px | 640 | 15 |
+| 480 px | 480 | 15 |
+| 320 px | 320 | 12 |
+
+O tamanho vale para o **lado maior**, então um vídeo vertical também sai com 480 px de altura no GIF de 480. O nome inclui o trecho, então GIFs de trechos diferentes não se sobrescrevem.
+
 > **Por que nomes diferentes para MP4 e MP3?** Se os dois usassem o mesmo nome, ao extrair o MP3 o yt-dlp apagaria o MP4 (acontece em sites que só têm formato combinado). Com `… 720p.mp4` e `… audio.mp3` os dois convivem. Testado em 2026-12-02 com um vídeo do YouTube: os dois arquivos ficaram na pasta.
 
 Outros comandos:
@@ -126,6 +147,7 @@ Os processos recebem um ambiente explícito: `PATH` com as pastas acima mais `/b
 - **Rótulo pela menor dimensão**: um vídeo vertical 1080×1920 aparece como **1080p**, não 4K. A partir de 2160 vira **4K**, de 1440 vira **2K**.
 - **Tamanho** = `filesize` (ou `filesize_approx`) do melhor vídeo naquela altura + o do melhor áudio.
 - **MP3** ≈ duração × kbps × 125 bytes.
+- **GIF** ≈ largura × altura × fps × segundos × 0,3 bytes. O fator 0,3 foi medido em 2026-12-03 num trecho de 8 s do YouTube (640 px: 8,2 MB; 480 px: 5,0 MB; 320 px: 2,1 MB). Cenas paradas ficam menores, cenas com muito movimento, maiores.
 - Se o site não informa resoluções, aparece uma única opção **Melhor**.
 
 ## Arquivos que o app cria
@@ -135,6 +157,7 @@ Os processos recebem um ambiente explícito: `PATH` com as pastas acima mais `/b
 | `~/Downloads/Prise/` (ou a pasta escolhida) | Os vídeos e áudios baixados |
 | `~/Library/Application Support/Prise/state.json` | Ajustes e histórico (últimos 40) |
 | `~/Library/Caches/Prise/thumb` | A última miniatura (sobrescrita a cada análise) |
+| `~/Library/Caches/Prise/gif-source.*` | Cópia só de vídeo usada para gerar GIFs (substituída ao trocar de post) |
 
 ## Desinstalação
 
@@ -147,7 +170,7 @@ Os processos recebem um ambiente explícito: `PATH` com as pastas acima mais `/b
    ```bash
    brew uninstall yt-dlp ffmpeg
    ```
-4. Os vídeos baixados continuam em `~/Downloads/Prise` até você apagar.
+4. Os vídeos, áudios e GIFs baixados continuam em `~/Downloads/Prise` até você apagar.
 
 ## Problemas comuns
 
@@ -160,6 +183,8 @@ Os processos recebem um ambiente explícito: `PATH` com as pastas acima mais `/b
 | **O site mudou alguma coisa** (HTTP 403, 429, `nsig`) | Clique em **Atualizar yt-dlp**. Os sites mudam com frequência e o yt-dlp acompanha. |
 | **Sem conexão com o site** | Confira a internet. |
 | Vídeo não abre no QuickTime/WhatsApp | Ligue **Priorizar H.264 + AAC** e baixe uma resolução sem o selo **Sem H.264**. |
+| **Trecho inválido** | Use minutos:segundos (`0:05`) ou só segundos (`5`). O fim precisa vir depois do início e o trecho pode ter até 60 s. |
+| GIF muito pesado | Encurte o trecho ou use 320 px. GIF não comprime como vídeo: 10 s em 640 px passam fácil de 10 MB. |
 | Botão de instalar não aparece | Abra o artifact no **Claude para Mac**; no navegador o Prise só mostra uma prévia com dados de exemplo. |
 
 Todo erro tem **Detalhes técnicos** com o fim da saída do yt-dlp.
@@ -178,6 +203,7 @@ Tudo está em `index.html`, de cima para baixo:
 | `findTools()`, `gate()`, `brewInstall()` | Detecção de ferramentas, permissão e assistente de preparação |
 | `analyze()`, `loadThumb()` | Análise do link e miniatura (via `curl`, porque o Artifact bloqueia imagens remotas) |
 | `download()` | Monta os argumentos, lê `PROG|`, `POST|` e `FILE|`, salva no histórico, notifica |
+| `trimRange()`, `renderGifs()`, `makeGif()` | Trecho do GIF, estimativa de tamanho e as duas etapas (yt-dlp + ffmpeg) |
 | `explain()` | Traduz erros do yt-dlp em mensagens claras |
 | `demoAnalyze()`, `demoDownload()` | Prévia com dados de exemplo fora do app instalado |
 | `drawIcon()` | Desenha o ícone do Dock num canvas 256×256 |
