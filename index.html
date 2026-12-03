@@ -24,9 +24,9 @@ button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--cut);outline-offset:2px}
 .disp{font-family:"Big Shoulders Display",Impact,"Arial Narrow",sans-serif}
-.band{background:var(--cobalt);color:#fff;padding:0 max(4vw,16px) 22px}
-.bar{display:flex;align-items:center;gap:12px;height:54px;app-region:drag;-webkit-app-region:drag;user-select:none}
-.app .bar{padding-left:74px}
+.band{background:var(--cobalt);color:#fff;padding:4px max(4vw,16px) 22px}
+.bar{position:sticky;top:0;z-index:3;background:var(--cobalt);color:#fff;padding:0 max(4vw,16px);display:flex;align-items:center;gap:12px;height:54px;app-region:drag;-webkit-app-region:drag;user-select:none}
+.app .bar{padding-left:max(84px,4vw)}
 .brand{display:flex;align-items:center;gap:9px;font-size:24px;font-weight:800;letter-spacing:.01em;margin-right:auto}
 .brand svg{width:20px;height:24px}
 .nav{display:flex;gap:6px;app-region:no-drag;-webkit-app-region:no-drag}
@@ -117,7 +117,7 @@ pre.log:empty{display:none}
 .err p{margin:0 0 10px;color:var(--soft);max-width:64ch}
 .err details{margin-top:10px;font-size:14px}
 .err summary{cursor:pointer;color:var(--soft)}
-.scrim{position:fixed;inset:0;background:#05081a66;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim{position:fixed;inset:0;z-index:4;background:#05081a66;opacity:0;pointer-events:none;transition:opacity .2s}
 .scrim.on{opacity:1;pointer-events:auto}
 .sheet{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--bg);box-shadow:-1px 0 0 var(--line);transform:translateX(102%);transition:transform .25s ease;display:flex;flex-direction:column;z-index:5}
 .sheet.on{transform:none}
@@ -165,11 +165,11 @@ pre.log:empty{display:none}
 </style>
 </head>
 <body>
-<div class="band">
-  <div class="bar">
+<header class="bar">
     <div class="brand disp"><svg viewBox="0 0 20 24" aria-hidden="true"><rect width="20" height="24" rx="2.5" fill="#000"/><rect x="5" y="5" width="10" height="14" rx="1.2" fill="#ffd23a"/><g fill="#1d36d6"><rect x="1.5" y="3" width="2" height="3" rx=".6"/><rect x="1.5" y="10.5" width="2" height="3" rx=".6"/><rect x="1.5" y="18" width="2" height="3" rx=".6"/><rect x="16.5" y="3" width="2" height="3" rx=".6"/><rect x="16.5" y="10.5" width="2" height="3" rx=".6"/><rect x="16.5" y="18" width="2" height="3" rx=".6"/></g></svg>Prise</div>
     <nav class="nav"><button id="openHist" type="button">Baixados<b id="hcount"></b></button><button id="openSet" type="button">Ajustes</button></nav>
-  </div>
+  </header>
+<div class="band">
   <div class="demo" id="demo" hidden><p id="demoText">Prévia com dados de exemplo. Instalado como app, o Prise baixa de verdade, direto no seu Mac.</p><button class="btn y" id="install" type="button" hidden>Instalar como app</button></div>
   <form class="go" id="go" autocomplete="off">
     <input id="url" type="text" inputmode="url" spellcheck="false" placeholder="Cole o link de um post ou vídeo" aria-label="Link do vídeo">
@@ -322,7 +322,7 @@ function renderGifs(){
     const g=GIF[w],est=len?w*w*gifAspect()*g.fps*len*GIF_BPP:0;
     return `<button class="snd gif" type="button" style="--i:${i+8}" data-k="g" data-v="${w}" data-l="GIF ${w}" ${busy||!cur?'disabled':''}>${loops(i)}<span class="k">${w}<small>px</small></span><span class="z">${g.fps} fps${est?' · ≈ '+bytes(est):''}</span></button>`}).join('');
 }
-function resetTrim(){const d=cur?.item?.duration||0;$('#gs').value='0:00';$('#ge').value=clock(d&&d<=20?d:Math.min(d||10,10))}
+function resetTrim(){const d=cur?.item?.duration||0;$('#gs').value='0:00';$('#ge').value=clock(d&&d<=20?Math.ceil(d):10)}
 ['gs','ge'].forEach(id=>$('#'+id).addEventListener('input',()=>{if(cur&&!job)renderGifs()}));
 
 function setBusy(b){document.querySelectorAll('#reel button,#trim input').forEach(x=>x.disabled=b)}
@@ -637,6 +637,7 @@ $('#upd').onclick=async()=>{
 };
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-close'))return sheet(null);
   if(b.dataset.pi!=null)return choose(+b.dataset.pi);
   if(b.dataset.k==='g')return makeGif(+b.dataset.v,b.dataset.l);
   if(b.dataset.k)return download(b.dataset.k,b.dataset.v,b.dataset.l);
