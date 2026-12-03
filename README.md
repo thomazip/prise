@@ -58,9 +58,9 @@ O app chama os programas direto (`childProcess.spawn`, **sem shell**). O link va
 
 1. Copie o link de um post.
 2. Na janela do Prise, aperte **⌘V** em qualquer lugar: ele cola e já analisa. Também dá para arrastar o link para a janela ou usar o campo e o botão **Analisar**.
-3. Aparece o cartão do vídeo (miniatura, rede, título, autor, visualizações e duração) e a **tira de filme**:
-   - cada **fotograma** é uma resolução de MP4, com tamanho e codec. Os marcados **Sem H.264** podem não abrir no QuickTime ou no WhatsApp.
-   - a **trilha sonora** embaixo tem as opções de MP3.
+3. Aparece o cartão do vídeo (miniatura, rede, título, autor, visualizações e duração) e **a carta** de opções, em três grupos:
+   - em **Vídeo MP4**, cada cartão é uma resolução, com tamanho e codec. Os marcados **Sem H.264** podem não abrir no QuickTime ou no WhatsApp.
+   - em **Áudio MP3**, as três qualidades.
    - a faixa **GIF** tem o **trecho** (de / até, em minutos:segundos, como `0:05`) e três tamanhos. O tamanho estimado muda conforme o trecho.
 4. Um clique baixa. A barra mostra a fase (baixando vídeo, baixando áudio, juntando, convertendo, gerando GIF), %, velocidade e tempo restante, com **Cancelar**.
 5. No fim: **Abrir** ou **Mostrar no Finder**. Se a janela estiver em segundo plano, chega uma notificação "Pronto".
@@ -198,9 +198,9 @@ Tudo está em `index.html`, de cima para baixo:
 | Parte | O que faz |
 |---|---|
 | `<script id="claude-artifacts-manifest">` | Declara as permissões `full-access` e `notifications` |
-| `<style>` | Identidade visual: faixa cobalto, tira de filme, fotogramas, trilha sonora, painéis. Tema claro e escuro via `light-dark()`. |
+| `<style>` | Identidade visual: papel frio, tinta e um acento bordô; *Instrument Serif* itálico no nome, nos números e nos títulos, *Instrument Sans* no resto. Tema claro e escuro via `light-dark()`. |
 | `options()` | Transforma o JSON do yt-dlp nas opções de MP4/MP3 (rótulo, tamanho, codec, aviso de H.264) |
-| `renderClip()`, `renderReel()` | Cartão do vídeo e tira de filme |
+| `renderClip()`, `renderReel()` | Cartão do vídeo e a carta de opções |
 | `run()` | Roda um programa sem shell, lendo stdout/stderr linha a linha |
 | `findTools()`, `gate()`, `brewInstall()` | Detecção de ferramentas, permissão e assistente de preparação |
 | `analyze()`, `loadThumb()` | Análise do link e miniatura (via `curl`, porque o Artifact bloqueia imagens remotas) |
@@ -217,6 +217,6 @@ Tudo está em `index.html`, de cima para baixo:
 - **yt-dlp**: [The Unlicense](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE) (domínio público).
 - **ffmpeg**: [LGPL 2.1+ / GPL 2+](https://ffmpeg.org/legal.html), conforme a compilação (a do Homebrew inclui componentes GPL).
 - **Homebrew**: [BSD 2-Clause](https://github.com/Homebrew/brew/blob/master/LICENSE.txt).
-- Fontes **Big Shoulders Display** e **Instrument Sans**: [SIL Open Font License](https://openfontlicense.org), via Google Fonts.
+- Fontes **Instrument Serif** e **Instrument Sans**: [SIL Open Font License](https://openfontlicense.org), via Google Fonts.
 
 Baixe só o que você tem direito de baixar e respeite os termos de cada site.
