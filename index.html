@@ -728,6 +728,9 @@ async function webJob(o){
     if(!job)return;
     try{v=await api('/api/job?id='+id);miss=0}catch(e){if(++miss>40){job=null;setBusy(false);$('#run').hidden=true;showErr('Perdi a conexão com o Mac no meio do download. O arquivo pode ter sido salvo na pasta do Prise no Mac.','O Mac parou de responder');return}continue}
     if(!job)return;
+    /* O Mac reiniciou o Prise Web e perdeu a lista de tarefas: sem isto, a tela ficava
+       em "Baixando…" para sempre, porque a resposta de erro não traz "done". */
+    if(v.err&&v.phase===undefined){job=null;setBusy(false);$('#run').hidden=true;showErr('O Mac reiniciou o Prise Web e perdeu esta tarefa de vista. O arquivo pode ter sido salvo assim mesmo: confira a pasta do Prise no Mac.','Perdi a tarefa de vista');return}
     Object.assign(job,{phase:v.phase,pct:v.pct,speed:v.speed,eta:v.eta});paint();
     if(v.done)break;
   }

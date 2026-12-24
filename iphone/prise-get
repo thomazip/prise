@@ -69,8 +69,10 @@ case "$mode" in
     b="$(secs "${4:-10}")" || fail "Fim inválido. Use minutos:segundos, como 0:12."
     len="$(awk -v a="$a" -v b="$b" 'BEGIN{ printf "%g", b-a }')"
     awk -v l="$len" 'BEGIN{ exit !(l>0 && l<=60) }' || fail "O trecho precisa ter entre 0 e 60 segundos, com o fim depois do início."
-    rm -f "$CACHE"/gif-source.*
-    src="$(yt-dlp "${common[@]}" --force-overwrites -P "$CACHE" -o "gif-source.%(ext)s" -f "bv*/b" -S "res:720" \
+    # pasta só desta chamada: dois GIFs ao mesmo tempo não escrevem no mesmo arquivo
+    tmp="$(mktemp -d "$CACHE/gif-XXXXXX")" || fail "Não consegui criar a pasta temporária."
+    trap 'rm -rf "$tmp"' EXIT
+    src="$(yt-dlp "${common[@]}" --force-overwrites -P "$tmp" -o "gif-source.%(ext)s" -f "bv*/b" -S "res:720" \
       --print after_move:filepath -- "$url" 2>"$LOG" | tail -1)" || explain
     [[ -f "$src" ]] || explain
     name="$(yt-dlp --ignore-config --no-playlist --no-warnings --skip-download -O "%(title).90B [%(id)s]" -- "$url" 2>/dev/null | tr '/:\\' '   ' | head -1)"
@@ -78,7 +80,6 @@ case "$mode" in
     ffmpeg -hide_banner -nostdin -y -ss "$a" -t "$len" -i "$src" \
       -vf "fps=15,scale='if(gte(iw,ih),480,-1)':'if(gte(iw,ih),-1,480)':flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
       -loop 0 "$file" 2>"$LOG" || fail "Não consegui gerar o GIF: $(tail -1 "$LOG" | cut -c1-160)"
-    rm -f "$src"
     ;;
 esac
 

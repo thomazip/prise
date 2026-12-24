@@ -12,7 +12,7 @@ Segurança
   O link vai depois de "--" e nada passa por shell.
 - Arquivos só são servidos de dentro da pasta de destino.
 """
-import base64, json, os, re, secrets, socket, subprocess, sys, threading, time, uuid
+import base64, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, uuid
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, quote
 
@@ -188,31 +188,33 @@ def work(job, o):
             code, tail = job.run(cmd + ["--", o["url"]], prog)
         else:
             fps, srcres = GIF[val]
-            os.makedirs(CACHE, exist_ok=True)
-            for f in os.listdir(CACHE):
-                if f.startswith("gif-source."):
-                    os.remove(os.path.join(CACHE, f))
-            cmd = [yd, *common(o), "--force-overwrites", "-P", CACHE, "-o", "gif-source.%(ext)s",
-                   "-f", "bv*/b", "-S", f"res:{srcres}", "--", o["url"]]
-            code, tail = job.run(cmd, prog)
-            src, job.file = job.file, ""
-            if code == 0 and src and os.path.isfile(src):
-                a, b = o["a"], o["b"]
-                out = os.path.join(DEST, f"{clean(o['title'])} [{clean(o['id'])}] gif {val}px {a:g}-{b:g}s.gif")
-                job.phase, job.pct, job.speed, job.eta = "Gerando GIF", None, "", ""
-                vf = (f"fps={fps},scale='if(gte(iw,ih),{val},-1)':'if(gte(iw,ih),-1,{val})':flags=lanczos,"
-                      "split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];"
-                      "[s1][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle")
-                code, tail = job.run([ff, "-hide_banner", "-nostdin", "-y", "-ss", f"{a:g}", "-t", f"{b - a:g}",
-                                      "-i", src, "-vf", vf, "-loop", "0", out])
-                if code == 0:
-                    job.file = out
-                elif job.cancel and os.path.exists(out):
-                    os.remove(out)
-                if os.path.exists(src):
-                    os.remove(src)
-            elif code == 0:
-                code, tail = 1, "ERROR: yt-dlp não entregou o vídeo"
+            # Pasta só desta tarefa: dois GIFs ao mesmo tempo não escrevem no mesmo arquivo
+            # (antes, o nome era fixo e um apagava o vídeo do outro no meio do caminho).
+            tmp = os.path.join(CACHE, "gif-" + job.id)
+            shutil.rmtree(tmp, ignore_errors=True)
+            os.makedirs(tmp, exist_ok=True)
+            try:
+                cmd = [yd, *common(o), "--force-overwrites", "-P", tmp, "-o", "gif-source.%(ext)s",
+                       "-f", "bv*/b", "-S", f"res:{srcres}", "--", o["url"]]
+                code, tail = job.run(cmd, prog)
+                src, job.file = job.file, ""
+                if code == 0 and src and os.path.isfile(src):
+                    a, b = o["a"], o["b"]
+                    out = os.path.join(DEST, f"{clean(o['title'])} [{clean(o['id'])}] gif {val}px {a:g}-{b:g}s.gif")
+                    job.phase, job.pct, job.speed, job.eta = "Gerando GIF", None, "", ""
+                    vf = (f"fps={fps},scale='if(gte(iw,ih),{val},-1)':'if(gte(iw,ih),-1,{val})':flags=lanczos,"
+                          "split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];"
+                          "[s1][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle")
+                    code, tail = job.run([ff, "-hide_banner", "-nostdin", "-y", "-ss", f"{a:g}", "-t", f"{b - a:g}",
+                                          "-i", src, "-vf", vf, "-loop", "0", out])
+                    if code == 0:
+                        job.file = out
+                    elif job.cancel and os.path.exists(out):
+                        os.remove(out)
+                elif code == 0:
+                    code, tail = 1, "ERROR: yt-dlp não entregou o vídeo"
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
         if not job.cancel and (code != 0 or not job.file):
             job.err = tail or f"terminou com código {code}"
     except Exception as e:  # noqa: BLE001
@@ -399,9 +401,17 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if u.path == "/api/update":
             yd, brew = tool("yt-dlp"), tool("brew")
+            if not yd and not brew:
+                return self.send(400, {"err": "Não achei o yt-dlp nem o Homebrew neste Mac."})
             via = brew and re.search(r"homebrew|usr/local", yd or "", re.I)
             cmd = [brew, "upgrade", "yt-dlp"] if via else [yd, "-U"]
-            r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=ENV, timeout=600)
+            # sem isto, estourar o tempo derrubava a conexão e a tela ficava esperando sem fim
+            try:
+                r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=ENV, timeout=600)
+            except subprocess.TimeoutExpired:
+                return self.send(200, {"code": 1, "log": "A atualização passou de 10 minutos e foi interrompida. Tente de novo pelo Terminal."})
+            except OSError as e:
+                return self.send(200, {"code": 1, "log": f"Não consegui rodar a atualização: {e}"})
             return self.send(200, {"code": r.returncode, "log": (r.stdout + r.stderr)[-8000:]})
         return self.send(404, {"err": "não encontrado"})
 
@@ -414,7 +424,13 @@ def main():
         pass
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), H)
     srv.daemon_threads = True
-    print(f"Prise Web no ar. No iPhone (mesmo Wi-Fi), abra:\n  http://{host}.local:{PORT}/?k={KEY}\nArquivos em {DEST}", flush=True)
+    # A chave só aparece no Terminal. Rodando pelo LaunchAgent, a saída vai para
+    # ~/Library/Logs/Prise/web.log — e chave em arquivo de log é chave entregue.
+    if sys.stdout.isatty():
+        print(f"Prise Web no ar. No iPhone (mesmo Wi-Fi), abra:\n  http://{host}.local:{PORT}/?k={KEY}\nArquivos em {DEST}", flush=True)
+    else:
+        print(f"Prise Web no ar em http://{host}.local:{PORT} (porta {PORT}). "
+              f"Para pegar o endereço com a chave: prise-web link\nArquivos em {DEST}", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
